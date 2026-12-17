@@ -731,6 +731,7 @@
     function saveInventory() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+        if (window.kafaratSync) window.kafaratSync.push(state.items);
         return true;
       } catch (error) {
         console.error("تعذر حفظ البيانات:", error);
@@ -748,7 +749,7 @@
         const validItems = source.map(normalizeItem).filter(Boolean);
         state.items = validItems;
         if (source.length !== validItems.length) {
-          showToast("تم است忽略了 بعض السجلات غير الصالحة عند تحميل البيانات.", "info");
+          showToast("تم تجاهل بعض السجلات غير الصالحة عند تحميل البيانات.", "info");
         }
       } catch (error) {
         console.error("تعذر تحميل البيانات:", error);
@@ -1131,6 +1132,15 @@
       });
     }
 
+    window.kafaratApp = {
+      getItems: () => state.items,
+      setItems: (items) => {
+        state.items = items.map(normalizeItem).filter(Boolean);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items)); } catch (e) {}
+        render();
+      }
+    };
+
     function init() {
       loadInventory();
       bindEvents();
@@ -1149,5 +1159,6 @@
       });
     }
   </script>
+  <script type="module" src="./sync.js"></script>
 </body>
 </html>

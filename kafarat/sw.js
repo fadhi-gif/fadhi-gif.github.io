@@ -1,12 +1,13 @@
 "use strict";
 
-const CACHE_NAME = "kfrat-alghadeer-v1";
+const CACHE_NAME = "kfrat-alghadeer-v2";
 const APP_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
   "./icon.svg",
-  "./sw.js"
+  "./sw.js",
+  "./sync.js"
 ];
 
 self.addEventListener("install", (event) => {
