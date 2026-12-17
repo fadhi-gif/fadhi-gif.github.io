@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "kfrat-alghadeer-v2";
+const CACHE_NAME = "kfrat-alghadeer-v3";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -41,6 +41,23 @@ self.addEventListener("fetch", (event) => {
 
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== self.location.origin) return;
+
+  // Network first for the page and app files so updates show right away; cache when offline
+  const isAppFile = request.mode === "navigate" || /\.(html|js|json)$/.test(requestUrl.pathname);
+  if (isAppFile) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((r) => r || caches.match("./index.html")))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
