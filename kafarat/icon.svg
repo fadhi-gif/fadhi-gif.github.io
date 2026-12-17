@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">كفرات الغدير</title>
+  <desc id="desc">أيقونة غلاف هاتف على خلفية داكنة بلمسات ذهبية</desc>
+  <defs>
+    <linearGradient id="gold" x1="154" y1="90" x2="360" y2="420" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f0cf86" />
+      <stop offset="1" stop-color="#8b6a2e" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0b0f16" />
+  <circle cx="256" cy="256" r="190" fill="#d6ad55" fill-opacity="0.06" />
+  <rect x="166" y="78" width="180" height="356" rx="44" fill="#10151e" stroke="url(#gold)" stroke-width="22" />
+  <path d="M216 124H296" stroke="url(#gold)" stroke-width="18" stroke-linecap="round" />
+  <path d="M214 250H298M214 304H298M214 358H274" stroke="url(#gold)" stroke-width="18" stroke-linecap="round" />
+  <circle cx="256" cy="400" r="10" fill="#f0cf86" />
+</svg>

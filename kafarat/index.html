@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0f16">
+  <meta name="description" content="تطبيق بدون إنترنت لإدارة مخزون الكفرات في محل الغدير للموبايل">
+  <meta name="application-name" content="كفرات الغدير">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <title>الغدير للموبايل - إدارة مخزون الكفرات</title>
+  <style>
+    :root {
+      --bg: #080b11;
+      --surface: #10151e;
+      --surface-2: #151c27;
+      --surface-3: #1b2432;
+      --gold: #d6ad55;
+      --gold-light: #f0cf86;
+      --gold-dark: #8b6a2e;
+      --text: #f4f1e9;
+      --muted: #9aa4b2;
+      --border: rgba(214, 173, 85, 0.18);
+      --success: #45c991;
+      --danger: #f06a6a;
+      --warning: #f3b84b;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(214, 173, 85, 0.08), transparent 30rem),
+        radial-gradient(circle at 90% 18%, rgba(66, 105, 140, 0.08), transparent 28rem),
+        var(--bg);
+      font-family: Tahoma, Arial, "Segoe UI", sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; }
+    [hidden] { display: none !important; }
+
+    .app-shell {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 24px clamp(14px, 3vw, 36px) 40px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 22px 26px;
+      margin-bottom: 24px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: linear-gradient(135deg, rgba(21, 28, 39, 0.96), rgba(13, 18, 26, 0.96));
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .topbar::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: linear-gradient(var(--gold-light), var(--gold-dark));
+    }
+
+    .brand { display: flex; align-items: center; gap: 15px; min-width: 0; }
+
+    .brand-mark {
+      width: 56px;
+      height: 56px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      color: var(--gold-light);
+      background: linear-gradient(145deg, rgba(214, 173, 85, 0.18), rgba(214, 173, 85, 0.05));
+      border: 1px solid rgba(214, 173, 85, 0.35);
+      border-radius: 16px;
+    }
+
+    .brand-mark svg { width: 31px; height: 31px; }
+    .brand h1 { margin: 0; font-size: clamp(1.2rem, 2.4vw, 1.75rem); line-height: 1.35; }
+    .brand p { margin: 3px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      min-height: 42px;
+      padding: 9px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--surface-3);
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { transform: translateY(-2px); border-color: rgba(214, 173, 85, 0.55); }
+    .btn:active { transform: translateY(0); }
+    .btn:focus-visible, .icon-btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--gold-light);
+      outline-offset: 2px;
+    }
+    .btn svg, .icon-btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+    .btn-primary { color: #151006; border-color: var(--gold); background: linear-gradient(135deg, var(--gold-light), var(--gold)); }
+    .btn-secondary { background: rgba(214, 173, 85, 0.08); }
+    .btn-ghost { background: transparent; }
+    .btn-danger { color: #ffd8d8; border-color: rgba(240, 106, 106, 0.35); background: rgba(240, 106, 106, 0.1); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 15px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      position: relative;
+      padding: 19px 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, var(--surface-2), rgba(13, 18, 26, 0.92));
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: "";
+      position: absolute;
+      width: 75px;
+      height: 75px;
+      border-radius: 50%;
+      left: -28px;
+      top: -28px;
+      background: rgba(214, 173, 85, 0.07);
+    }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .stat-label { color: var(--muted); font-size: 0.9rem; font-weight: 700; }
+    .stat-icon { color: var(--gold); }
+    .stat-icon svg { width: 22px; height: 22px; }
+    .stat-value { margin-top: 7px; font-size: clamp(1.7rem, 3vw, 2.25rem); font-weight: 900; line-height: 1.2; color: var(--gold-light); }
+    .inventory-panel {
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: rgba(16, 21, 30, 0.94);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 22px 24px 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .panel-title h2 { margin: 0; font-size: 1.25rem; }
+    .panel-title p { margin: 4px 0 0; color: var(--muted); font-size: 0.86rem; }
+    .items-badge {
+      min-width: 34px;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      color: var(--gold-light);
+      background: rgba(214, 173, 85, 0.08);
+      font-weight: 900;
+    }
+
+    .toolbar {
+      padding: 0 24px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .search-box { position: relative; flex: 1 1 320px; max-width: 520px; }
+    .search-box svg {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      width: 19px;
+      height: 19px;
+      color: var(--muted);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    .search-box input { padding-right: 43px; }
+
+    .filters {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 7px 13px;
+      color: var(--muted);
+      background: var(--surface-3);
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 700;
+      transition: 0.18s ease;
+    }
+    .filter-btn:hover { color: var(--text); border-color: var(--border); }
+    .filter-btn.active {
+      color: #171106;
+      border-color: var(--gold);
+      background: linear-gradient(135deg, var(--gold-light), var(--gold));
+    }
+    .filter-btn.warning.active { color: #2b1c00; background: linear-gradient(135deg, #ffd27c, var(--warning)); border-color: var(--warning); }
+
+    .field { display: flex; flex-direction: column; gap: 7px; }
+    .field label { color: #d8dde5; font-size: 0.86rem; font-weight: 700; }
+    .required { color: var(--danger); }
+    .field-hint { color: var(--muted); font-size: 0.75rem; }
+    input, select, textarea {
+      width: 100%;
+      color: var(--text);
+      background: #0b1017;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 11px;
+      padding: 10px 12px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    input:hover, select:hover, textarea:hover { border-color: rgba(214, 173, 85, 0.32); }
+    input:focus, select:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(214, 173, 85, 0.1); outline: none; }
+    input::placeholder, textarea::placeholder { color: #677180; }
+    textarea { resize: vertical; min-height: 88px; }
+    select { cursor: pointer; }
+    select option { color: var(--text); background: var(--surface); }
+
+    .table-wrap { width: 100%; overflow-x: auto; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+    table { width: 100%; border-collapse: collapse; min-width: 920px; }
+    th, td { padding: 14px 16px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: middle; }
+    th {
+      color: var(--muted);
+      background: rgba(9, 13, 19, 0.72);
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    tbody tr { transition: background 0.18s ease; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+    tbody tr:last-child td { border-bottom: 0; }
+    td { font-size: 0.9rem; }
+    .row-low { background: rgba(243, 184, 75, 0.045); }
+    .row-low td:first-child { box-shadow: inset -3px 0 var(--warning); }
+    .model-cell { display: flex; align-items: center; gap: 10px; min-width: 160px; }
+    .model-avatar {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      color: var(--gold-light);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(214, 173, 85, 0.08);
+      font-weight: 900;
+    }
+    .model-name { font-weight: 800; }
+    .low-label { display: block; color: var(--warning); font-size: 0.7rem; font-weight: 700; }
+    .type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .type-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .type-male { color: #78b9ff; background: rgba(64, 145, 225, 0.11); }
+    .type-female { color: #f2a5ca; background: rgba(220, 91, 155, 0.11); }
+    .type-shared { color: #c3a2ff; background: rgba(147, 103, 220, 0.12); }
+    .location-text { color: #c6cdd7; white-space: nowrap; }
+    .note-text { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+    .qty-control {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 11px;
+      background: #0b1017;
+    }
+    .qty-control button {
+      width: 29px;
+      height: 29px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 8px;
+      color: var(--gold-light);
+      background: rgba(214, 173, 85, 0.09);
+      cursor: pointer;
+      font-size: 1.1rem;
+      font-weight: 900;
+      transition: 0.16s ease;
+    }
+    .qty-control button:hover { color: #151006; background: var(--gold); }
+    .qty-value { min-width: 27px; text-align: center; font-weight: 900; color: var(--text); }
+    .actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      color: var(--muted);
+      background: var(--surface-3);
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+    .icon-btn:hover { color: var(--gold-light); border-color: rgba(214, 173, 85, 0.45); transform: translateY(-1px); }
+    .icon-btn.danger:hover { color: #ffb1b1; border-color: rgba(240, 106, 106, 0.5); background: rgba(240, 106, 106, 0.1); }
+
+    .empty-state {
+      padding: 70px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-icon {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 14px;
+      display: grid;
+      place-items: center;
+      color: var(--gold);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: rgba(214, 173, 85, 0.07);
+    }
+    .empty-icon svg { width: 34px; height: 34px; }
+    .empty-state h3 { margin: 0 0 6px; color: var(--text); }
+    .empty-state p { margin: 0; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      padding: 20px;
+      display: grid;
+      place-items: center;
+      background: rgba(2, 4, 8, 0.76);
+      backdrop-filter: blur(8px);
+      overflow-y: auto;
+    }
+    .modal {
+      width: min(620px, 100%);
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      border: 1px solid rgba(214, 173, 85, 0.28);
+      border-radius: 22px;
+      background: var(--surface);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    }
+    .modal-header {
+      padding: 20px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .modal-header h2 { margin: 0; font-size: 1.2rem; }
+    .modal-header p { margin: 3px 0 0; color: var(--muted); font-size: 0.82rem; }
+    .modal-close { flex: 0 0 auto; }
+    .form-grid { padding: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 17px; }
+    .span-2 { grid-column: 1 / -1; }
+    .modal-footer {
+      padding: 16px 22px 22px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .confirm-modal { width: min(440px, 100%); }
+    .confirm-content { padding: 28px 24px 20px; text-align: center; }
+    .confirm-content .danger-icon {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 14px;
+      display: grid;
+      place-items: center;
+      color: #ff9d9d;
+      border-radius: 50%;
+      background: rgba(240, 106, 106, 0.12);
+    }
+    .confirm-content h3 { margin: 0 0 7px; }
+    .confirm-content p { margin: 0; color: var(--muted); }
+
+    .toast-container {
+      position: fixed;
+      z-index: 200;
+      left: 20px;
+      bottom: 20px;
+      display: grid;
+      gap: 9px;
+      pointer-events: none;
+    }
+    .toast {
+      min-width: min(340px, calc(100vw - 40px));
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-right: 3px solid var(--success);
+      border-radius: 12px;
+      background: #1b2430;
+      box-shadow: var(--shadow);
+      animation: toast-in 0.25s ease;
+    }
+    .toast.error { border-right-color: var(--danger); }
+    .toast.info { border-right-color: var(--gold); }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .footer-note {
+      margin-top: 18px;
+      text-align: center;
+      color: #727d8c;
+      font-size: 0.78rem;
+    }
+    .offline-badge { color: var(--success); font-weight: 800; }
+    @media (max-width: 980px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .header-actions { width: 100%; }
+    }
+
+    @media (max-width: 640px) {
+      .app-shell { padding: 12px 10px 28px; }
+      .topbar { padding: 18px 16px; margin-bottom: 16px; border-radius: 17px; }
+      .brand-mark { width: 47px; height: 47px; border-radius: 13px; }
+      .brand-mark svg { width: 26px; height: 26px; }
+      .brand p { font-size: 0.78rem; }
+      .header-actions { display: grid; grid-template-columns: 1fr 1fr; }
+      .header-actions .btn { min-width: 0; padding-inline: 9px; font-size: 0.8rem; }
+      .header-actions .btn-primary { grid-column: 1 / -1; order: -1; }
+      .stats-grid { gap: 9px; margin-bottom: 16px; }
+      .stat-card { padding: 14px; border-radius: 14px; }
+      .stat-label { font-size: 0.76rem; }
+      .stat-icon svg { width: 18px; height: 18px; }
+      .stat-value { font-size: 1.55rem; }
+      .inventory-panel { border-radius: 17px; }
+      .panel-header { padding: 17px 16px 13px; }
+      .toolbar { padding: 0 16px 15px; }
+      .search-box { flex-basis: 100%; max-width: none; }
+      .filters { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+      .filter-btn { padding: 6px 7px; font-size: 0.76rem; }
+      .table-wrap { padding: 0 10px 10px; border-top: 0; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      table { min-width: 0; }
+      thead { display: none; }
+      tbody { display: grid; gap: 10px; }
+      tbody tr { padding: 13px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; background: #0d121a; }
+      tbody tr.row-low { border-color: rgba(243, 184, 75, 0.35); background: rgba(243, 184, 75, 0.055); }
+      td { padding: 7px 0; border: 0; display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+      td::before { content: attr(data-label); color: var(--muted); font-size: 0.76rem; font-weight: 700; }
+      td:first-child { display: block; }
+      td:first-child::before { display: none; }
+      .model-cell { width: 100%; }
+      .note-text { max-width: 145px; }
+      .actions { margin-right: auto; }
+      .form-grid { grid-template-columns: 1fr; padding: 18px; }
+      .span-2 { grid-column: auto; }
+      .modal-header, .modal-footer { padding-inline: 17px; }
+      .modal-footer { display: grid; grid-template-columns: 1fr 1fr; }
+      .toast-container { left: 10px; bottom: 10px; }
+    }
+
+    @media (max-width: 390px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .stat-icon { display: none; }
+      .filters { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="7" y="2" width="10" height="20" rx="2.5"></rect><path d="M10 5h4"></path><path d="M9 14h6"></path><path d="M9 17h6"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>الغدير للموبايل - إدارة مخزون الكفرات</h1>
+          <p>لوحة تحكم سريعة لإدارة الكفرات ومتابعة الكميات</p>
+        </div>
+      </div>
+      <div class="header-actions" aria-label="إجراءات النسخ الاحتياطي">
+        <button class="btn btn-secondary" id="exportBtn" type="button" title="تصدير جميع البيانات في ملف JSON">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>
+          تصدير نسخة احتياطية
+        </button>
+        <button class="btn btn-secondary" id="importBtn" type="button" title="استيراد نسخة احتياطية من ملف JSON">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9"></path><path d="m7 14 5-5 5 5"></path><path d="M5 3h14"></path></svg>
+          استيراد نسخة احتياطية
+        </button>
+        <button class="btn btn-primary" id="addBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          إضافة كفر
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="stats-grid" aria-label="ملخص المخزون">
+        <article class="stat-card">
+          <div class="stat-top"><span class="stat-label">إجمالي الكفرات</span><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="14" rx="2"></rect><path d="M8 6V4h8v2M9 11h6"></path></svg></span></div>
+          <div class="stat-value" id="totalCases">0</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span class="stat-label">عدد الموديلات</span><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h10"></path></svg></span></div>
+          <div class="stat-value" id="totalModels">0</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span class="stat-label">رجالي</span><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="8" r="4"></circle><path d="M3 21v-2a7 7 0 0 1 14 0v2M17 8h5M19.5 6.5v3"></path></svg></span></div>
+          <div class="stat-value" id="maleCases">0</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span class="stat-label">نسائي</span><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"></circle><path d="M6 21v-2a6 6 0 0 1 12 0v2"></path></svg></span></div>
+          <div class="stat-value" id="femaleCases">0</div>
+        </article>
+      </section>
+
+      <section class="inventory-panel" aria-labelledby="inventoryTitle">
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2 id="inventoryTitle">قائمة الكفرات</h2>
+            <p id="resultSummary">لا توجد كفرات مسجلة حتى الآن</p>
+          </div>
+          <span class="items-badge" id="visibleCount" aria-label="عدد الكفرات المعروضة">0</span>
+        </div>
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+            <input id="searchInput" type="search" placeholder="ابحث بالاسم أو الموديل أو موقع الكفر..." autocomplete="off" aria-label="البحث في الكفرات">
+          </div>
+          <div class="filters" role="group" aria-label="فلترة الكفرات">
+            <button class="filter-btn active" type="button" data-filter="all">الكل</button>
+            <button class="filter-btn" type="button" data-filter="male">رجالي</button>
+            <button class="filter-btn" type="button" data-filter="female">نسائي</button>
+            <button class="filter-btn" type="button" data-filter="shared">مشترك</button>
+            <button class="filter-btn warning" type="button" data-filter="low">قرب النفاد</button>
+          </div>
+        </div>
+        <div id="tableWrap" class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>الجهاز / الموديل</th><th>النوع</th><th>الكمية</th><th>الموقع</th><th>ملاحظات</th><th>الإجراءات</th></tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+          </table>
+          <div class="empty-state" id="emptyState" hidden>
+            <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16v13H4z"></path><path d="M8 7V4h8v3M9 12h6"></path></svg></div>
+            <h3 id="emptyTitle">لا توجد كفرات بعد</h3>
+            <p id="emptyText">ابدأ بإضافة أول كفر إلى المخزون.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <p class="footer-note"><span class="offline-badge">● يعمل بدون إنترنت</span> — تُحفظ التغييرات تلقائياً في هذا المتصفح</p>
+  </div>
+
+  <input id="importFile" type="file" accept="application/json,.json" hidden>
+  <div class="modal-backdrop" id="formModal" hidden role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div><h2 id="formTitle">إضافة كفر جديد</h2><p>أدخل تفاصيل الكفر ليظهر في المخزون</p></div>
+        <button class="icon-btn modal-close" id="closeFormBtn" type="button" aria-label="إغلاق">×</button>
+      </div>
+      <form id="caseForm">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="modelInput">اسم / موديل الجهاز <span class="required">*</span></label>
+            <input id="modelInput" name="model" type="text" maxlength="100" required placeholder="مثال: Samsung Galaxy S24">
+          </div>
+          <div class="field">
+            <label for="quantityInput">العدد / الكمية المتوفرة <span class="required">*</span></label>
+            <input id="quantityInput" name="quantity" type="number" min="0" max="999999" step="1" required inputmode="numeric" placeholder="مثال: 10">
+          </div>
+          <div class="field">
+            <label for="typeInput">النوع <span class="required">*</span></label>
+            <select id="typeInput" name="type" required>
+              <option value="male">رجالي</option><option value="female">نسائي</option><option value="shared">مشترك</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="locationInput">موقع الكفر داخل المحل</label>
+            <input id="locationInput" name="location" type="text" maxlength="100" placeholder="مثال: رف A1 - خانة 3">
+          </div>
+          <div class="field">
+            <label for="noteInput">ملاحظة اختيارية</label>
+            <input id="noteInput" name="note" type="text" maxlength="250" placeholder="مثال: لون أسود - سعر 15,000">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="cancelFormBtn" type="button">إلغاء</button>
+          <button class="btn btn-primary" id="saveCaseBtn" type="submit">حفظ الكفر</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirmModal" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <div class="modal confirm-modal">
+      <div class="confirm-content">
+        <div class="danger-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6"></path></svg>
+        </div>
+        <h3 id="confirmTitle">تأكيد حذف الكفر</h3>
+        <p id="confirmText">هل تريد حذف هذا الكفر نهائياً؟</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="cancelDeleteBtn" type="button">إلغاء</button>
+        <button class="btn btn-danger" id="confirmDeleteBtn" type="button">نعم، حذف الكفر</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    "use strict";
+
+    const STORAGE_KEY = "alghadeer_mobile_cases_inventory_v1";
+    const VALID_TYPES = ["male", "female", "shared"];
+    const TYPE_LABELS = { male: "رجالي", female: "نسائي", shared: "مشترك" };
+
+    const state = {
+      items: [],
+      search: "",
+      filter: "all",
+      editingId: null,
+      pendingDeleteId: null
+    };
+
+    const elements = {
+      totalCases: document.getElementById("totalCases"),
+      totalModels: document.getElementById("totalModels"),
+      maleCases: document.getElementById("maleCases"),
+      femaleCases: document.getElementById("femaleCases"),
+      resultSummary: document.getElementById("resultSummary"),
+      visibleCount: document.getElementById("visibleCount"),
+      inventoryBody: document.getElementById("inventoryBody"),
+      tableWrap: document.getElementById("tableWrap"),
+      emptyState: document.getElementById("emptyState"),
+      emptyTitle: document.getElementById("emptyTitle"),
+      emptyText: document.getElementById("emptyText"),
+      searchInput: document.getElementById("searchInput"),
+      formModal: document.getElementById("formModal"),
+      formTitle: document.getElementById("formTitle"),
+      caseForm: document.getElementById("caseForm"),
+      modelInput: document.getElementById("modelInput"),
+      quantityInput: document.getElementById("quantityInput"),
+      typeInput: document.getElementById("typeInput"),
+      locationInput: document.getElementById("locationInput"),
+      noteInput: document.getElementById("noteInput"),
+      confirmModal: document.getElementById("confirmModal"),
+      confirmText: document.getElementById("confirmText"),
+      importFile: document.getElementById("importFile"),
+      toastContainer: document.getElementById("toastContainer")
+    };
+
+    function createId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+      return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    }
+
+    function normalizeText(value) {
+      return String(value ?? "").replace(/\s+/g, " ").trim();
+    }
+
+    function normalizeItem(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const model = normalizeText(raw.model);
+      const quantity = Number(raw.quantity);
+      const type = String(raw.type || "").toLowerCase();
+      if (!model || !Number.isFinite(quantity) || quantity < 0 || !VALID_TYPES.includes(type)) return null;
+      return {
+        id: typeof raw.id === "string" && raw.id ? raw.id : createId(),
+        model,
+        quantity: Math.floor(quantity),
+        type,
+        location: normalizeText(raw.location),
+        note: normalizeText(raw.note),
+        createdAt: raw.createdAt || new Date().toISOString(),
+        updatedAt: raw.updatedAt || new Date().toISOString()
+      };
+    }
+    function saveInventory() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+        return true;
+      } catch (error) {
+        console.error("تعذر حفظ البيانات:", error);
+        showToast("تعذر الحفظ في ذاكرة المتصفح. تحقّق من إعدادات التخزين.", "error");
+        return false;
+      }
+    }
+
+    function loadInventory() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (!stored) return;
+        const parsed = JSON.parse(stored);
+        const source = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.items) ? parsed.items : [];
+        const validItems = source.map(normalizeItem).filter(Boolean);
+        state.items = validItems;
+        if (source.length !== validItems.length) {
+          showToast("تم است忽略了 بعض السجلات غير الصالحة عند تحميل البيانات.", "info");
+        }
+      } catch (error) {
+        console.error("تعذر تحميل البيانات:", error);
+        state.items = [];
+        showToast("تعذر قراءة البيانات المحفوظة.", "error");
+      }
+    }
+
+    function getFilteredItems() {
+      const query = state.search.trim().toLocaleLowerCase("ar");
+      return state.items.filter((item) => {
+        const matchesSearch = !query || [item.model, item.location].some((value) => value.toLocaleLowerCase("ar").includes(query));
+        const matchesFilter = state.filter === "all" ||
+          (state.filter === "low" ? item.quantity <= 2 : item.type === state.filter);
+        return matchesSearch && matchesFilter;
+      });
+    }
+
+    function updateStats() {
+      const total = state.items.reduce((sum, item) => sum + item.quantity, 0);
+      const models = state.items.length;
+      const male = state.items.filter((item) => item.type === "male").reduce((sum, item) => sum + item.quantity, 0);
+      const female = state.items.filter((item) => item.type === "female").reduce((sum, item) => sum + item.quantity, 0);
+      elements.totalCases.textContent = formatNumber(total);
+      elements.totalModels.textContent = formatNumber(models);
+      elements.maleCases.textContent = formatNumber(male);
+      elements.femaleCases.textContent = formatNumber(female);
+    }
+
+    function formatNumber(value) {
+      return new Intl.NumberFormat("ar-EG").format(value);
+    }
+
+    function createButton(className, title, text, ariaLabel) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = className;
+      button.title = title;
+      button.setAttribute("aria-label", ariaLabel);
+      button.textContent = text;
+      return button;
+    }
+
+    function createActionIcon(className, title, path, ariaLabel) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `icon-btn ${className}`.trim();
+      button.title = title;
+      button.setAttribute("aria-label", ariaLabel);
+      button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+      return button;
+    }
+    function buildRow(item) {
+      const row = document.createElement("tr");
+      if (item.quantity <= 2) row.classList.add("row-low");
+
+      const modelCell = document.createElement("td");
+      modelCell.dataset.label = "الجهاز / الموديل";
+      const modelWrap = document.createElement("div");
+      modelWrap.className = "model-cell";
+      const avatar = document.createElement("span");
+      avatar.className = "model-avatar";
+      avatar.textContent = item.model.trim().charAt(0).toLocaleUpperCase("ar");
+      const nameWrap = document.createElement("span");
+      const name = document.createElement("span");
+      name.className = "model-name";
+      name.textContent = item.model;
+      nameWrap.appendChild(name);
+      if (item.quantity <= 2) {
+        const lowLabel = document.createElement("small");
+        lowLabel.className = "low-label";
+        lowLabel.textContent = "قرب النفاد";
+        nameWrap.appendChild(lowLabel);
+      }
+      modelWrap.append(avatar, nameWrap);
+      modelCell.appendChild(modelWrap);
+
+      const typeCell = document.createElement("td");
+      typeCell.dataset.label = "النوع";
+      const typeBadge = document.createElement("span");
+      typeBadge.className = `type-badge type-${item.type}`;
+      typeBadge.textContent = TYPE_LABELS[item.type];
+      typeCell.appendChild(typeBadge);
+
+      const quantityCell = document.createElement("td");
+      quantityCell.dataset.label = "الكمية";
+      const quantityControl = document.createElement("div");
+      quantityControl.className = "qty-control";
+      const decrease = createButton("", "إنقاص الكمية", "−", `إنقاص كمية ${item.model}`);
+      decrease.addEventListener("click", () => changeQuantity(item.id, -1));
+      const quantity = document.createElement("span");
+      quantity.className = "qty-value";
+      quantity.textContent = formatNumber(item.quantity);
+      const increase = createButton("", "زيادة الكمية", "+", `زيادة كمية ${item.model}`);
+      increase.addEventListener("click", () => changeQuantity(item.id, 1));
+      quantityControl.append(decrease, quantity, increase);
+      quantityCell.appendChild(quantityControl);
+
+      const locationCell = document.createElement("td");
+      locationCell.dataset.label = "الموقع";
+      const location = document.createElement("span");
+      location.className = "location-text";
+      location.textContent = item.location || "—";
+      location.title = item.location;
+      locationCell.appendChild(location);
+
+      const noteCell = document.createElement("td");
+      noteCell.dataset.label = "ملاحظات";
+      const note = document.createElement("span");
+      note.className = "note-text";
+      note.textContent = item.note || "—";
+      note.title = item.note;
+      noteCell.appendChild(note);
+
+      const actionsCell = document.createElement("td");
+      actionsCell.dataset.label = "الإجراءات";
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const edit = createActionIcon("", "تعديل الكفر", '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>', `تعديل ${item.model}`);
+      edit.addEventListener("click", () => openForm(item.id));
+      const remove = createActionIcon("danger", "حذف الكفر", '<path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6"></path>', `حذف ${item.model}`);
+      remove.addEventListener("click", () => openDeleteConfirmation(item.id));
+      actions.append(edit, remove);
+      actionsCell.appendChild(actions);
+      row.append(modelCell, typeCell, quantityCell, locationCell, noteCell, actionsCell);
+      return row;
+    }
+    function render() {
+      updateStats();
+      const visibleItems = getFilteredItems();
+      const fragment = document.createDocumentFragment();
+      visibleItems.forEach((item) => fragment.appendChild(buildRow(item)));
+      elements.inventoryBody.replaceChildren(fragment);
+
+      const hasItems = state.items.length > 0;
+      const hasVisibleItems = visibleItems.length > 0;
+      elements.tableWrap.querySelector("table").hidden = !hasVisibleItems;
+      elements.emptyState.hidden = hasVisibleItems;
+      elements.visibleCount.textContent = formatNumber(visibleItems.length);
+
+      if (!hasItems) {
+        elements.resultSummary.textContent = "لا توجد كفرات مسجلة حتى الآن";
+        elements.emptyTitle.textContent = "لا توجد كفرات بعد";
+        elements.emptyText.textContent = "ابدأ بإضافة أول كفر إلى المخزون.";
+      } else if (!hasVisibleItems) {
+        elements.resultSummary.textContent = "لا توجد نتائج مطابقة للبحث أو الفلتر المحدد";
+        elements.emptyTitle.textContent = "لا توجد نتائج";
+        elements.emptyText.textContent = "جرّب تغيير كلمة البحث أو اختيار نوع آخر.";
+      } else {
+        const totalQuantity = visibleItems.reduce((sum, item) => sum + item.quantity, 0);
+        elements.resultSummary.textContent = `عرض ${formatNumber(visibleItems.length)} من ${formatNumber(state.items.length)} موديلات — بإجمالي ${formatNumber(totalQuantity)} كفر`;
+      }
+    }
+
+    function changeQuantity(id, delta) {
+      const item = state.items.find((entry) => entry.id === id);
+      if (!item) return;
+      const nextQuantity = Math.max(0, item.quantity + delta);
+      if (nextQuantity === item.quantity) {
+        showToast("وصلت الكمية إلى الصفر.", "info");
+        return;
+      }
+      item.quantity = nextQuantity;
+      item.updatedAt = new Date().toISOString();
+      if (saveInventory()) {
+        render();
+        showToast(`تم ${delta > 0 ? "زيادة" : "إنقاص"} كمية ${item.model}.`, "success");
+      }
+    }
+
+    function openForm(id = null) {
+      state.editingId = id;
+      elements.caseForm.reset();
+      const item = id ? state.items.find((entry) => entry.id === id) : null;
+
+      if (item) {
+        elements.formTitle.textContent = "تعديل بيانات الكفر";
+        elements.modelInput.value = item.model;
+        elements.quantityInput.value = item.quantity;
+        elements.typeInput.value = item.type;
+        elements.locationInput.value = item.location;
+        elements.noteInput.value = item.note;
+      } else {
+        elements.formTitle.textContent = "إضافة كفر جديد";
+        elements.typeInput.value = "male";
+        elements.quantityInput.value = "1";
+      }
+
+      elements.formModal.hidden = false;
+      document.body.style.overflow = "hidden";
+      window.setTimeout(() => elements.modelInput.focus(), 50);
+    }
+
+    function closeForm() {
+      elements.formModal.hidden = true;
+      state.editingId = null;
+      if (elements.confirmModal.hidden) document.body.style.overflow = "";
+    }
+
+    function handleFormSubmit(event) {
+      event.preventDefault();
+      const model = normalizeText(elements.modelInput.value);
+      const quantity = Number(elements.quantityInput.value);
+      const type = elements.typeInput.value;
+      const location = normalizeText(elements.locationInput.value);
+      const note = normalizeText(elements.noteInput.value);
+
+      if (!model || !Number.isFinite(quantity) || quantity < 0 || !VALID_TYPES.includes(type)) {
+        showToast("يرجى التحقق من اسم الجهاز والكمية والنوع.", "error");
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const isEditing = Boolean(state.editingId);
+      if (state.editingId) {
+        const item = state.items.find((entry) => entry.id === state.editingId);
+        if (!item) return;
+        Object.assign(item, { model, quantity: Math.floor(quantity), type, location, note, updatedAt: now });
+      } else {
+        state.items.unshift({
+          id: createId(), model, quantity: Math.floor(quantity), type, location, note,
+          createdAt: now, updatedAt: now
+        });
+      }
+
+      if (saveInventory()) {
+        closeForm();
+        render();
+        showToast(isEditing ? "تم تحديث بيانات الكفر بنجاح." : "تمت إضافة الكفر إلى المخزون.", "success");
+      }
+    }
+    function openDeleteConfirmation(id) {
+      const item = state.items.find((entry) => entry.id === id);
+      if (!item) return;
+      state.pendingDeleteId = id;
+      elements.confirmText.textContent = `سيتم حذف كفر «${item.model}» نهائياً. هل تريد المتابعة؟`;
+      elements.confirmModal.hidden = false;
+      document.body.style.overflow = "hidden";
+      window.setTimeout(() => document.getElementById("cancelDeleteBtn").focus(), 50);
+    }
+
+    function closeDeleteConfirmation() {
+      elements.confirmModal.hidden = true;
+      state.pendingDeleteId = null;
+      if (elements.formModal.hidden) document.body.style.overflow = "";
+    }
+
+    function confirmDelete() {
+      const item = state.items.find((entry) => entry.id === state.pendingDeleteId);
+      if (!item) {
+        closeDeleteConfirmation();
+        return;
+      }
+      state.items = state.items.filter((entry) => entry.id !== state.pendingDeleteId);
+      const saved = saveInventory();
+      closeDeleteConfirmation();
+      if (saved) {
+        render();
+        showToast(`تم حذف كفر ${item.model}.`, "success");
+      }
+    }
+
+    function exportBackup() {
+      const backup = {
+        app: "الغدير للموبايل - إدارة مخزون الكفرات",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        items: state.items
+      };
+      const json = JSON.stringify(backup, null, 2);
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const date = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `alghadeer-inventory-backup-${date}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast("تم تصدير النسخة الاحتياطية بنجاح.", "success");
+    }
+
+    function importBackup(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          const source = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.items) ? parsed.items : null;
+          if (!source) throw new Error("صيغة غير صالحة");
+
+          const importedItems = source.map(normalizeItem);
+          if (importedItems.some((item) => item === null)) {
+            throw new Error("توجد بيانات غير صالحة");
+          }
+
+          const confirmed = window.confirm(
+            `سيتم استبدال بيانات المخزون الحالية بـ ${importedItems.length} سجل من النسخة الاحتياطية. هل تريد المتابعة؟`
+          );
+          if (!confirmed) return;
+
+          const usedIds = new Set();
+          importedItems.forEach((item) => {
+            if (usedIds.has(item.id)) item.id = createId();
+            usedIds.add(item.id);
+          });
+
+          state.items = importedItems;
+          if (saveInventory()) {
+            render();
+            showToast("تم استيراد النسخة الاحتياطية واستعادة البيانات بنجاح.", "success");
+          }
+        } catch (error) {
+          console.error("تعذر استيراد النسخة الاحتياطية:", error);
+          showToast("الملف غير صالح. تأكد من اختيار ملف نسخة احتياطية بصيغة JSON.", "error");
+        }
+      };
+      reader.onerror = () => showToast("تعذر قراءة الملف المحدد.", "error");
+      reader.readAsText(file, "utf-8");
+    }
+    function showToast(message, type = "success") {
+      const toast = document.createElement("div");
+      toast.className = `toast ${type}`;
+      toast.setAttribute("role", type === "error" ? "alert" : "status");
+      const icon = document.createElement("span");
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = type === "error" ? "×" : type === "info" ? "i" : "✓";
+      const text = document.createElement("span");
+      text.textContent = message;
+      toast.append(icon, text);
+      elements.toastContainer.appendChild(toast);
+      window.setTimeout(() => toast.remove(), 3500);
+    }
+
+    function setFilter(filter) {
+      state.filter = filter;
+      document.querySelectorAll(".filter-btn").forEach((button) => {
+        button.classList.toggle("active", button.dataset.filter === filter);
+      });
+      render();
+    }
+
+    function handleModalBackdrop(event, modal, close) {
+      if (event.target === modal) close();
+    }
+
+    function bindEvents() {
+      document.getElementById("addBtn").addEventListener("click", () => openForm());
+      document.getElementById("closeFormBtn").addEventListener("click", closeForm);
+      document.getElementById("cancelFormBtn").addEventListener("click", closeForm);
+      elements.caseForm.addEventListener("submit", handleFormSubmit);
+
+      document.getElementById("cancelDeleteBtn").addEventListener("click", closeDeleteConfirmation);
+      document.getElementById("confirmDeleteBtn").addEventListener("click", confirmDelete);
+
+      elements.searchInput.addEventListener("input", (event) => {
+        state.search = event.target.value;
+        render();
+      });
+      document.querySelectorAll(".filter-btn").forEach((button) => {
+        button.addEventListener("click", () => setFilter(button.dataset.filter));
+      });
+
+      document.getElementById("exportBtn").addEventListener("click", exportBackup);
+      document.getElementById("importBtn").addEventListener("click", () => elements.importFile.click());
+      elements.importFile.addEventListener("change", (event) => {
+        importBackup(event.target.files && event.target.files[0]);
+        event.target.value = "";
+      });
+
+      elements.formModal.addEventListener("click", (event) => handleModalBackdrop(event, elements.formModal, closeForm));
+      elements.confirmModal.addEventListener("click", (event) => handleModalBackdrop(event, elements.confirmModal, closeDeleteConfirmation));
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          if (!elements.confirmModal.hidden) closeDeleteConfirmation();
+          else if (!elements.formModal.hidden) closeForm();
+        }
+      });
+    }
+
+    function init() {
+      loadInventory();
+      bindEvents();
+      render();
+    }
+
+    init();
+  </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((error) => {
+          console.error("تعذر تسجيل خدمة العمل دون اتصال:", error);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
