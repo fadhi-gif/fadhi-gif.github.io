@@ -97,6 +97,12 @@ dialog p.msg{white-space:pre-line;margin-bottom:14px}
  #print .row,#print button{display:none}#print .hero{background:none;color:#000;padding:0}#print .hero small{color:#000}#print .tw{overflow:visible;border:0}#print .card{border-radius:0}#print a{color:#000}
  #print .sig{display:flex;justify-content:space-between;margin-top:44pt}
  tr{break-inside:avoid}
+ #print{direction:rtl}
+ #print .ph,#print .pf{position:fixed;inset-inline:0;text-align:center;background:#fff;color:#000;direction:rtl}
+ #print .ph{top:0;font-size:16pt;font-weight:700;padding-bottom:4pt;border-bottom:2px solid #000}
+ #print .pf{bottom:0;font-size:9.5pt;padding-top:4pt;border-top:1px solid #000}
+ #print table.pw,#print table.pw>*>tr>td{border:0;padding:0;width:100%}
+ #print .sp{height:34pt}#print .sp2{height:26pt}
 }
 </style>
 </head>
@@ -315,12 +321,31 @@ function wire(F,fields,submit,change){
     try{if(!m)m=await submit(v)}finally{busy=false}
     if(m)err.textContent=m;};
 }
+/* جهات الاتصال: ينظّف الرقم (بدون مسافات وشرطات، +964 و 00964 تصير 0) */
+const cleanTel=p=>{p=latin(p).replace(/[^\d+]/g,'');const c=p.match(/^(?:\+|00)964(\d+)$/);if(c)p=c[1][0]==='0'?c[1]:'0'+c[1];return p.replace(/\+/g,'')};
+function choose(msg,opts){
+  return new Promise(res=>{const d=$('#askdlg');
+    d.innerHTML=`<p class="msg">${esc(msg)}</p><div class="list">${opts.map((o,i)=>`<button class="item" value="${i}" dir="ltr">${esc(o)}</button>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn s" value="">إلغاء</button></div>`;
+    d.returnValue='';d.onclick=e=>{const b=e.target.closest('button');if(b)d.close(b.value)};
+    d.onclose=()=>res(d.returnValue===''?null:opts[+d.returnValue]);d.showModal()});
+}
+async function pickContact(form){
+  if(!(navigator.contacts&&navigator.contacts.select))return toast('جهازك لا يدعم اختيار جهات الاتصال، اكتب الاسم والرقم يدوياً');
+  let r;try{r=await navigator.contacts.select(['name','tel'],{multiple:false})}catch(e){return toast('ما تم الوصول لجهات الاتصال، اكتب الاسم والرقم يدوياً')}
+  if(!r||!r.length)return;
+  const c=r[0],name=String((c.name||[]).find(Boolean)||'').trim(),tels=[...new Set((c.tel||[]).map(cleanTel).filter(Boolean))];
+  let tel=tels[0]||'';
+  if(tels.length>1){tel=await choose('عنده أكثر من رقم، اختر واحد:',tels);if(tel===null)return}
+  const put=(k,x)=>{const i=form.elements[k];if(!i||!x)return;i.value=x;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))};
+  put('name',name);put('phone',tel);
+}
 function openForm(title,fields,submit,o={}){
   const d=$('#dlg');
   d.innerHTML=`<form novalidate><h3>${esc(title)}</h3>${o.info||''}${fields.map(fieldHtml).join('')}<div class="err" role="alert"></div>
   <div class="row"><button class="btn">${esc(o.ok||'حفظ')}</button><button type="button" class="btn s" id="cx">إلغاء</button>${o.del?'<button type="button" class="btn r" id="dx">حذف</button>':''}</div></form>`;
   wire(d.querySelector('form'),fields,async v=>{const m=await submit(v);if(!m)d.close();return m},o.change);
   d.querySelector('#cx').onclick=()=>d.close();
+  const pc=d.querySelector('#pickc');if(pc)pc.onclick=()=>pickContact(d.querySelector('form'));
   if(o.del)d.querySelector('#dx').onclick=async()=>{const m=await o.del();if(m)d.querySelector('.err').textContent=m;else d.close()};
   d.showModal();
 }
@@ -395,7 +420,7 @@ function memberForm(id){
       st.members.push({id:newId(),name:v.name,phone:v.phone,start:v.start,sh:[{d:v.d,n:v.n,due:v.kind==='n'?v.due:0}]});
     }
     save();toast('تم الحفظ');
-  },{change:(v,set,k)=>{
+  },{info:'<button type="button" class="btn s" id="pickc" style="width:100%;margin-bottom:10px">اختيار من جهات الاتصال</button>',change:(v,set,k)=>{
       if(m){if((k==='n'||k==='ed')&&v.n>cur.n&&validD(v.ed))set('edue',compute(v.ed).val*(v.n-cur.n));return}
       if(!validD(v.d)||isNaN(v.n))return;
       if(k===''||k==='d'){v.kind=isNew(v.d)?'n':'f';set('kind',v.kind)}
@@ -463,7 +488,8 @@ function wdForm(id){
 const wdTable=s=>wdRows(s).map(([a,b])=>`<div class="kv"><span>${a}</span><b>${money(Math.abs(b))}</b></div>`).join('')+`<div class="kv sum"><span>${s.net<0?'المطلوب منه':'المستحق له'}</span><b>${money(Math.abs(s.net))} دينار</b></div>`;
 const wdText=m=>{const s=m.wd;return[`كشف انسحاب — ${st.set.name}`,`العضو: ${m.name}`,m.phone?`الهاتف: ${m.phone}`:null,`تاريخ الانضمام: ${dm(m.sh[0].d)}`,`تاريخ الانسحاب: ${dm(s.d)}`,`عدد الحصص: ${s.shares}`,`قيمة الحصة بتاريخ الانسحاب: ${fmt(s.value)} دينار`,'------------------------------',...wdRows(s).map(([a,b])=>`${a}: ${fmt(Math.abs(b))}`),'------------------------------',`${s.net<0?'المطلوب منه':'المبلغ المستحق له'}: ${fmt(Math.abs(s.net))} دينار`,'','توقيع العضو: ................','توقيع أمين الصندوق: ................'].filter(x=>x!==null).join('\n')};
 const stmtTable=rows=>`<table><thead><tr><th>التاريخ</th><th>الحركة</th><th>المبلغ</th><th>الرصيد</th></tr></thead><tbody>${rows.map(r=>`<tr ${r.tx?`data-act="etx" data-id="${esc(r.tx)}"`:''}><td class="num">${dm(r.d)}</td><td>${esc(r.label)}</td><td class="num">${signed(r.a)}</td><td class="num">${money(r.bal)}</td></tr>`).join('')}</tbody></table>`;
-function doPrint(html){$('#print').innerHTML=html;window.print()}
+const PH='موبي كاش (الغدير للموبايل)',PF='ذي قار - قضاء الفجر - قرب مطعم ربيع الشام - نهاية سوق الدجاج - هاتف/واتساب 07767804738';
+function doPrint(html){$('#print').innerHTML=`<div class="ph">${PH}</div><div class="pf">${PF}</div><table class="pw"><thead><tr><td><div class="sp"></div></td></tr></thead><tfoot><tr><td><div class="sp2"></div></td></tr></tfoot><tbody><tr><td>${html}</td></tr></tbody></table>`;window.print()}
 function printWd(m){const s=m.wd;doPrint(`<h1>كشف انسحاب</h1><p>${esc(st.set.name)}</p><p>العضو: <b>${esc(m.name)}</b> ${esc(m.phone)}<br>الانضمام: ${dm(m.sh[0].d)} — الانسحاب: ${dm(s.d)}<br>الحصص: ${s.shares} — قيمة الحصة: ${money(s.value)} دينار</p><h2>تفصيل الحساب</h2>${wdTable(s)}<h2>كل الحركات</h2>${stmtTable(calc().by[m.id].rows)}<div class="sig"><span>توقيع العضو</span><span>توقيع أمين الصندوق</span></div>`)}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
 async function shareText(title,text){
