@@ -145,7 +145,7 @@ function parseNum(s){
 }
 const KINDS={mob:'موبايلات بالتقسيط',live:'دواجن / غنم',veh:'سيارة أو تكتك',land:'أرض',other:'مشروع آخر'};
 const TT={sub:'اشتراك شهري',entry:'مبلغ دخول',don:'تبرع',exp:'مصروف',profit:'ربح مباشر',loss:'خسارة مباشرة'};
-const DEFMSG='السلام عليكم {الاسم}\nنذكّركم بالمبلغ المطلوب لـ{الصندوق}: {المبلغ} دينار\n{التفاصيل}\nيرجى التسديد لغاية {الموعد}. وشكراً لكم.';
+const DEFMSG='السلام عليكم {الاسم}\nنذكّركم بالمبلغ المطلوب لـ{الصندوق}: {المبلغ} دينار\n{التفاصيل}\nيوم الدفع: {الموعد}. وشكراً لكم.';
 
 /* ================= البيانات ================= */
 const blank=()=>({app:'hisab-alsandok',v:1,seq:0,set:{name:'حساب الصندوق',dueDay:5,cc:'964',msg:DEFMSG,rates:[{from:'2000-01',v:5000}]},members:[],tx:[],loans:[],projects:[],lastBackup:''});
@@ -166,7 +166,7 @@ function normalize(j){
   const s=x=>String(x??''), arr=x=>Array.isArray(x)?x:[];
   const q=j.set||{};
   b.seq=n(j.seq||0);b.lastBackup=validD(j.lastBackup)?j.lastBackup:'';
-  b.set={name:s(q.name)||b.set.name,dueDay:Math.min(28,Math.max(1,R(n(q.dueDay||5)))),cc:'964',msg:s(q.msg)||DEFMSG,
+  b.set={name:s(q.name)||b.set.name,dueDay:Math.min(28,Math.max(1,R(n(q.dueDay||5)))),cc:'964',msg:s(q.msg).replace('يرجى التسديد لغاية {الموعد}. وشكراً لكم.','يوم الدفع: {الموعد}. وشكراً لكم.')||DEFMSG,
     rates:arr(q.rates).map(r=>({from:mo(r.from),v:n(r.v)})).sort((a,z)=>a.from<z.from?-1:1)};
   if(!b.set.rates.length)b.set.rates=blank().set.rates;
   b.members=j.members.map(m=>{
@@ -543,7 +543,7 @@ V.subs=()=>{
     const last=ts.map(t=>t.d).sort().pop();
     return`<tr><td><a href="#member/${esc(m.id)}" style="color:inherit;font-weight:600">${esc(m.name)}</a><br><small class="mut">${fmt(x)}${p&&!ok?`، دفع ${fmt(p)}`:''}</small>${isLate?' <span class="tag r">متأخر</span>':''}${ar?`<br><small class="neg">مجموع متأخراته ${fmt(ar)}</small>`:''}</td><td><input type="checkbox" aria-label="دفع ${esc(m.name)}" data-ch="pay" data-id="${esc(m.id)}" ${ok?'checked':''} ${m.wd?'disabled':''}></td><td><input type="date" aria-label="تاريخ دفع ${esc(m.name)}" data-ch="pdate" data-id="${esc(m.id)}" max="${T}" value="${last||T}" ${m.wd||ts.length>1?'disabled':''}></td></tr>`}).join('');
   return['الاشتراكات الشهرية',`<div class="mon">${btn('mo-','‹ السابق','s')}<input type="month" data-ch="mo" aria-label="الشهر" value="${curMo}">${btn('mo+','التالي ›','s')}</div>
-  ${ms.length?`<div class="card">${kv('المطلوب',money(due))}${kv('المدفوع',money(paid))}${kv('المتأخرون هذا الشهر',late)}</div><div class="tw"><table class="subs"><thead><tr><th>العضو والمطلوب</th><th>دفع</th><th>تاريخ الدفع</th></tr></thead><tbody>${rows}</tbody></table></div><p class="mut">اختر التاريخ أولاً ثم أشّر «دفع». آخر موعد: يوم ${st.set.dueDay} من كل شهر.</p>`:empty('لا توجد اشتراكات مطلوبة بهذا الشهر')}
+  ${ms.length?`<div class="card">${kv('المطلوب',money(due))}${kv('المدفوع',money(paid))}${kv('المتأخرون هذا الشهر',late)}</div><div class="tw"><table class="subs"><thead><tr><th>العضو والمطلوب</th><th>دفع</th><th>تاريخ الدفع</th></tr></thead><tbody>${rows}</tbody></table></div><p class="mut">اختر التاريخ أولاً ثم أشّر «دفع». يوم الدفع: يوم ${st.set.dueDay} من كل شهر.</p>`:empty('لا توجد اشتراكات مطلوبة بهذا الشهر')}
   <div class="row">${btn('pay','دفعة جزئية أو عن عدة أشهر','s')}</div>`];
 };
 V.donations=()=>{
@@ -594,7 +594,7 @@ let remD='';
 const phone=normalizeIraqPhone;
 function waLink(m,a){
   const det=[a.entry&&`مبلغ الدخول: ${fmt(a.entry)}`,a.months.length&&'الأشهر: '+a.months.map(x=>moName(x.mo)).join('، ')].filter(Boolean).join('\n');
-  const r={'{الاسم}':m.name,'{المبلغ}':fmt(a.total),'{الموعد}':dm(remD),'{التفاصيل}':det,'{الصندوق}':st.set.name};
+  const r={'{الاسم}':m.name,'{المبلغ}':fmt(a.total),'{الموعد}':dm(remD),'{يوم الدفع}':dm(remD),'{التفاصيل}':det,'{الصندوق}':st.set.name};
   return'https://wa.me/'+phone(m.phone)+'?text='+encodeURIComponent(st.set.msg.replace(/\{[^}]+\}/g,x=>r[x]??x));
 }
 /* تذكير كصورة: إشعار مرتب بشكل وصل، يتشارك كصورة بس بدون أي رقم */
@@ -616,7 +616,7 @@ function drawNotice(x,m,a){
   const LW=300,rows=[['اسم العضو',m.name],['عدد الحصص',String(m.wd?m.wd.shares:sharesOf(m,today()))]];
   if(a.months.length)rows.push(['الأشهر المتأخرة',a.months.map(q=>moName(q.mo)).join('، ')]);
   if(a.entry)rows.push(['مبلغ الدخول',fmt(a.entry)+' دينار']);
-  rows.push(['آخر موعد للسداد',dm(remD)]);
+  rows.push(['يوم الدفع',dm(remD)]);
   x.lineWidth=2;
   for(const[k,v]of rows){
     const vl=wrap(v,f('bold',32),R-L-LW-50),h=Math.max(80,vl.length*46+34);
@@ -632,7 +632,7 @@ function drawNotice(x,m,a){
   T('المبلغ الإجمالي المطلوب',R-30,y+65,f('bold',34),G);
   T(fmt(a.total)+' دينار',L+30,y+65,f('bold',50),'#8a1f1f','left');
   y+=175;
-  for(const l of wrap('نرجو التفضل بالسداد قبل الموعد المحدد، مع خالص الشكر والتقدير.',f('',30),R-L))T(l,mid,y,f('',30),INK,'center'),y+=46;
+  for(const l of wrap('نرجو التفضل بالسداد في يوم الدفع المحدد، مع خالص الشكر والتقدير.',f('',30),R-L))T(l,mid,y,f('',30),INK,'center'),y+=46;
   y+=50;
   /* توقيع */
   T('أمين الصندوق',L+170,y,f('bold',28),G,'center');x.strokeStyle=MUT;x.lineWidth=1.5;x.setLineDash([6,6]);x.beginPath();x.moveTo(L+40,y+55);x.lineTo(L+300,y+55);x.stroke();x.setLineDash([]);
@@ -656,7 +656,7 @@ async function remImage(m){
 V.remind=()=>{
   if(!remD){const T=today();remD=deadline(T.slice(0,7));if(remD<T)remD=deadline(addMo(T.slice(0,7),1))}
   const L=lateList();
-  return['التذكير',`<label class="f"><span>موعد السداد المطلوب بالرسالة</span><input type="date" data-ch="remd" value="${remD}"></label>
+  return['التذكير',`<label class="f"><span>يوم الدفع المذكور بالرسالة</span><input type="date" data-ch="remd" value="${remD}"></label>
   ${L.length?L.map(({m,a})=>`<div class="card">${kv(`<strong style="color:var(--ink)">${esc(m.name)}</strong>`,`<span class="neg">${money(a.total)}</span>`)}<p class="mut">${lateTxt(a)}</p><div class="row">${phone(m.phone).length>=10?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(m,a))}">تذكير عبر واتساب</a>`:btn('medit','أضف رقم الهاتف أولاً','s',m.id)}${btn('remimg','تذكير كصورة','s',m.id)}</div></div>`).join(''):empty('لا توجد متأخرات على أي عضو')}`];
 };
 /* ---- الإدخال التاريخي ---- */
@@ -761,7 +761,7 @@ V.settings=()=>{
 };
 const setFields=()=>{const s=st.set,T=today().slice(0,7),ch=v=>v.rate!==rateAt(T);return[{k:'name',l:'اسم الصندوق',v:s.name,req:1},{k:'rate',l:'قيمة الحصة الشهرية (دينار)',t:'num',v:rateAt(T),req:1},
   {k:'scope',l:'القيمة الجديدة تطبق على',t:'sel',o:[['from','من شهر معيّن وبعده'],['all','كل الأشهر (تصحيح)']],v:'from',show:ch},{k:'from',l:'ابتداءً من شهر',t:'month',v:T,show:v=>ch(v)&&v.scope==='from'},
-  {k:'dueDay',l:'آخر يوم للدفع من كل شهر',t:'num',v:s.dueDay,req:1},{k:'msg',l:'نص رسالة التذكير',t:'area',v:s.msg,h:'الكلمات بين الأقواس { } تتبدل تلقائياً.'}]};
+  {k:'dueDay',l:'يوم الدفع من كل شهر',t:'num',v:s.dueDay,req:1},{k:'msg',l:'نص رسالة التذكير',t:'area',v:s.msg,h:'الكلمات بين الأقواس { } تتبدل تلقائياً.'}]};
 V.more=()=>['المزيد',`<div class="list">${[['donations','التبرعات والمصاريف','تبرع، مصروف، ربح أو خسارة مباشرة'],['loans','القروض','تسجيل وتسديد ومتبقي'],['withdraw','الانسحاب','تفصيل المستحق وكشف للطباعة'],['reports','التقارير','الرصيد وقيمة الحصة وسجل الصندوق'],['remind','التذكير','رسائل واتساب للمتأخرين'],['bulk','إدخال القديم دفعة واحدة','كل الأعضاء واشتراكاتهم السابقة مرة وحدة'],['history','إدخال تاريخي','حركة قديمة وحدة بتاريخها'],['settings','الإعدادات والنسخ الاحتياطي','قيمة الحصة، تصدير واستيراد']].map(([h,a,b])=>`<a class="item" href="#${h}"><div><strong>${a}</strong><small>${b}</small></div><div class="end mut">‹</div></a>`).join('')}</div>`];
 
 /* ================= الأوامر ================= */

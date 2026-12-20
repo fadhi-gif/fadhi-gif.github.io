@@ -1,5 +1,5 @@
 // غيّر رقم النسخة عند كل تحديث للملفات
-const CACHE = 'hisab-alsandok-v6';
+const CACHE = 'hisab-alsandok-v7';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
