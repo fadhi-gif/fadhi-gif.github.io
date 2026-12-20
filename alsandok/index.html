@@ -597,11 +597,26 @@ function waLink(m,a){
   const r={'{الاسم}':m.name,'{المبلغ}':fmt(a.total),'{الموعد}':dm(remD),'{التفاصيل}':det,'{الصندوق}':st.set.name};
   return'https://wa.me/'+phone(m.phone)+'?text='+encodeURIComponent(st.set.msg.replace(/\{[^}]+\}/g,x=>r[x]??x));
 }
+/* تذكير كصورة: يرسم بطاقة التذكير ويشاركها كصورة بس، بدون أي رقم */
+async function remImage(m){
+  const a=arrears(m),W=1080,P=70,cv=document.createElement('canvas'),x=cv.getContext('2d');
+  const lines=[['b',st.set.name],['h','تذكير بالاشتراك'],['t','الأخ/الأخت: '+m.name],['t','المبلغ المطلوب: '+fmt(a.total)+' دينار'],
+    ...(a.entry?[['t','مبلغ الدخول: '+fmt(a.entry)]]:[]),...(a.months.length?[['t','الأشهر: '+a.months.map(q=>moName(q.mo)).join('، ')]]:[]),['t','يرجى السداد قبل: '+dm(remD)]];
+  const F={b:'bold 54px Tahoma,Arial,sans-serif',h:'bold 44px Tahoma,Arial,sans-serif',t:'38px Tahoma,Arial,sans-serif'},LH={b:90,h:80,t:66};
+  const wrap=(t,f)=>{x.font=f;const out=[];let cur='';for(const w of t.split(' ')){const n=cur?cur+' '+w:w;if(x.measureText(n).width>W-2*P&&cur){out.push(cur);cur=w}else cur=n}out.push(cur);return out};
+  cv.width=W;const rows=lines.flatMap(([k,t])=>wrap(t,F[k]).map(l=>[k,l]));cv.height=P*2+rows.reduce((h,[k])=>h+LH[k],0)+20;
+  x.fillStyle='#fff';x.fillRect(0,0,W,cv.height);x.fillStyle='#14613e';x.fillRect(0,0,W,16);
+  x.direction='rtl';x.textAlign='right';x.textBaseline='top';let y=P;
+  for(const[k,l]of rows){x.font=F[k];x.fillStyle=k==='t'?'#1d2b22':'#14613e';x.fillText(l,W-P,y);y+=LH[k]}
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),file=new File([blob],'تذكير-'+m.name+'.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')toast('تعذّرت المشاركة')}return}
+  const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=file.name;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('تم حفظ الصورة');
+}
 V.remind=()=>{
   if(!remD){const T=today();remD=deadline(T.slice(0,7));if(remD<T)remD=deadline(addMo(T.slice(0,7),1))}
   const L=lateList();
   return['التذكير',`<label class="f"><span>موعد السداد المطلوب بالرسالة</span><input type="date" data-ch="remd" value="${remD}"></label>
-  ${L.length?L.map(({m,a})=>`<div class="card">${kv(`<strong style="color:var(--ink)">${esc(m.name)}</strong>`,`<span class="neg">${money(a.total)}</span>`)}<p class="mut">${lateTxt(a)}</p><div class="row">${phone(m.phone).length>=10?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(m,a))}">تذكير عبر واتساب</a>`:btn('medit','أضف رقم الهاتف أولاً','s',m.id)}</div></div>`).join(''):empty('لا توجد متأخرات على أي عضو')}`];
+  ${L.length?L.map(({m,a})=>`<div class="card">${kv(`<strong style="color:var(--ink)">${esc(m.name)}</strong>`,`<span class="neg">${money(a.total)}</span>`)}<p class="mut">${lateTxt(a)}</p><div class="row">${phone(m.phone).length>=10?`<a class="btn" target="_blank" rel="noopener" href="${esc(waLink(m,a))}">تذكير عبر واتساب</a>`:btn('medit','أضف رقم الهاتف أولاً','s',m.id)}${btn('remimg','تذكير كصورة','s',m.id)}</div></div>`).join(''):empty('لا توجد متأخرات على أي عضو')}`];
 };
 /* ---- الإدخال التاريخي ---- */
 const HT=[['sub','اشتراك'],['entry','مبلغ دخول عضو'],['don','تبرع'],['exp','مصروف آخر'],['loan','قرض جديد'],['lpay','تسديد قرض'],['proj','مشروع استثمار'],['pin','قسط / إيراد مشروع'],['pcost','مصروف على مشروع'],['profit','ربح مباشر'],['loss','خسارة مباشرة']];
@@ -727,7 +742,7 @@ const A={
     if(v.d<p.d||p.mv.some(x=>x.d>v.d))return'توجد حركة بعد هذا التاريخ';if(!await retro(v.d))return'لم يتم الحفظ';p.close={d:v.d,c:stamp()};save()},
     {ok:'إغلاق المشروع',info:s.cap>0?`<div class="note">كلفة غير مستردة ${money(s.cap)} دينار ستُسجل خسارة على كل الحصص. إذا بعت الأصل، سجّل مبلغ البيع كإيراد أولاً.</div>`:''})},
   popen:async id=>{const p=P(id);if(await retro(p.close.d)){p.close=null;save()}},
-  wprint:id=>printWd(M(id)),wtext:id=>shareText('كشف انسحاب '+M(id).name,wdText(M(id))),
+  wprint:id=>printWd(M(id)),remimg:id=>remImage(M(id)),wtext:id=>shareText('كشف انسحاب '+M(id).name,wdText(M(id))),
   wundo:async id=>{const m=M(id);if(!await ask('إلغاء انسحاب '+m.name+' وإرجاعه عضواً فعّالاً؟','إلغاء الانسحاب',1))return;
     delete m.wd;for(const l of st.loans)if(l.mid===id)l.pays=l.pays.filter(p=>!p.settle);save()},
   pstmt:id=>{const m=M(id),b=calc().by[id];doPrint(`<h1>كشف حساب: ${esc(m.name)}</h1><p>${esc(st.set.name)} — بتاريخ ${dm(today())}<br>الانضمام: ${dm(m.sh[0].d)} — الحصص: ${m.wd?m.wd.shares:sharesOf(m,today())}</p>${stmtTable(b.rows)}`)},
