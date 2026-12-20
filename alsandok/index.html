@@ -597,17 +597,58 @@ function waLink(m,a){
   const r={'{الاسم}':m.name,'{المبلغ}':fmt(a.total),'{الموعد}':dm(remD),'{التفاصيل}':det,'{الصندوق}':st.set.name};
   return'https://wa.me/'+phone(m.phone)+'?text='+encodeURIComponent(st.set.msg.replace(/\{[^}]+\}/g,x=>r[x]??x));
 }
-/* تذكير كصورة: يرسم بطاقة التذكير ويشاركها كصورة بس، بدون أي رقم */
+/* تذكير كصورة: إشعار مرتب بشكل وصل، يتشارك كصورة بس بدون أي رقم */
+function drawNotice(x,m,a){
+  const W=1080,G='#0f4d31',GD='#b8923a',INK='#1d2b22',MUT='#5b6b60',FF='Tahoma,Arial,sans-serif',f=(w,z)=>`${w} ${z}px ${FF}`;
+  const T=(t,X,Y,font,col,al='right')=>{x.font=font;x.fillStyle=col;x.textAlign=al;x.fillText(t,X,Y)};
+  const wrap=(t,font,max)=>{x.font=font;const o=[];let c='';for(const w of String(t).split(' ')){const n=c?c+' '+w:w;if(x.measureText(n).width>max&&c){o.push(c);c=w}else c=n}o.push(c);return o};
+  x.direction='rtl';x.textBaseline='middle';
+  const L=80,R=W-80,mid=W/2;let y=70;
+  /* رأس */
+  x.fillStyle=G;x.fillRect(L,y,R-L,170);
+  T(st.set.name,mid,y+62,f('bold',52),'#fff','center');
+  T('إشعار تذكير بسداد الاشتراك',mid,y+125,f('bold',34),'#e9d39a','center');
+  y+=170;x.fillStyle=GD;x.fillRect(L,y,R-L,6);y+=50;
+  /* تاريخ ورقم */
+  const no='رقم الإشعار: '+String(Date.now()).slice(-6);
+  T('التاريخ: '+dm(today()),R,y,f('',28),MUT);T(no,L,y,f('',28),MUT,'left');y+=45;
+  /* جدول */
+  const LW=300,rows=[['اسم العضو',m.name],['عدد الحصص',String(m.wd?m.wd.shares:sharesOf(m,today()))]];
+  if(a.months.length)rows.push(['الأشهر المتأخرة',a.months.map(q=>moName(q.mo)).join('، ')]);
+  if(a.entry)rows.push(['مبلغ الدخول',fmt(a.entry)+' دينار']);
+  rows.push(['آخر موعد للسداد',dm(remD)]);
+  x.lineWidth=2;
+  for(const[k,v]of rows){
+    const vl=wrap(v,f('bold',32),R-L-LW-50),h=Math.max(80,vl.length*46+34);
+    x.fillStyle='#eef4ef';x.fillRect(R-LW,y,LW,h);x.strokeStyle='#c9d6cc';x.strokeRect(L,y,R-L,h);
+    x.beginPath();x.moveTo(R-LW,y);x.lineTo(R-LW,y+h);x.stroke();
+    T(k,R-25,y+h/2,f('bold',30),G);
+    vl.forEach((l,i)=>T(l,R-LW-25,y+h/2+(i-(vl.length-1)/2)*46,f('bold',32),INK));
+    y+=h;
+  }
+  y+=40;
+  /* المبلغ الإجمالي */
+  x.fillStyle='#fbf6ea';x.fillRect(L,y,R-L,130);x.strokeStyle=GD;x.lineWidth=3;x.strokeRect(L,y,R-L,130);
+  T('المبلغ الإجمالي المطلوب',R-30,y+65,f('bold',34),G);
+  T(fmt(a.total)+' دينار',L+30,y+65,f('bold',50),'#8a1f1f','left');
+  y+=175;
+  for(const l of wrap('نرجو التفضل بالسداد قبل الموعد المحدد، مع خالص الشكر والتقدير.',f('',30),R-L))T(l,mid,y,f('',30),INK,'center'),y+=46;
+  y+=50;
+  /* توقيع */
+  T('أمين الصندوق',L+170,y,f('bold',28),G,'center');x.strokeStyle=MUT;x.lineWidth=1.5;x.setLineDash([6,6]);x.beginPath();x.moveTo(L+40,y+55);x.lineTo(L+300,y+55);x.stroke();x.setLineDash([]);
+  y+=120;
+  /* تذييل */
+  x.fillStyle=GD;x.fillRect(L,y,R-L,3);y+=45;
+  T('تم الإعداد بواسطة: موبي كاش (الغدير للموبايل)',mid,y,f('bold',30),G,'center');y+=46;
+  for(const l of wrap('ذي قار - قضاء الفجر - قرب مطعم ربيع الشام - نهاية سوق الدجاج - هاتف/واتساب 07767804738',f('',24),R-L))T(l,mid,y,f('',24),MUT,'center'),y+=36;
+  y+=40;
+  /* إطار مزدوج */
+  x.strokeStyle=G;x.lineWidth=6;x.strokeRect(24,24,W-48,y-48+20);x.strokeStyle=GD;x.lineWidth=2;x.strokeRect(40,40,W-80,y-80+20);
+  return y+20;
+}
 async function remImage(m){
-  const a=arrears(m),W=1080,P=70,cv=document.createElement('canvas'),x=cv.getContext('2d');
-  const lines=[['b',st.set.name],['h','تذكير بالاشتراك'],['t','الأخ/الأخت: '+m.name],['t','المبلغ المطلوب: '+fmt(a.total)+' دينار'],
-    ...(a.entry?[['t','مبلغ الدخول: '+fmt(a.entry)]]:[]),...(a.months.length?[['t','الأشهر: '+a.months.map(q=>moName(q.mo)).join('، ')]]:[]),['t','يرجى السداد قبل: '+dm(remD)]];
-  const F={b:'bold 54px Tahoma,Arial,sans-serif',h:'bold 44px Tahoma,Arial,sans-serif',t:'38px Tahoma,Arial,sans-serif'},LH={b:90,h:80,t:66};
-  const wrap=(t,f)=>{x.font=f;const out=[];let cur='';for(const w of t.split(' ')){const n=cur?cur+' '+w:w;if(x.measureText(n).width>W-2*P&&cur){out.push(cur);cur=w}else cur=n}out.push(cur);return out};
-  cv.width=W;const rows=lines.flatMap(([k,t])=>wrap(t,F[k]).map(l=>[k,l]));cv.height=P*2+rows.reduce((h,[k])=>h+LH[k],0)+20;
-  x.fillStyle='#fff';x.fillRect(0,0,W,cv.height);x.fillStyle='#14613e';x.fillRect(0,0,W,16);
-  x.direction='rtl';x.textAlign='right';x.textBaseline='top';let y=P;
-  for(const[k,l]of rows){x.font=F[k];x.fillStyle=k==='t'?'#1d2b22':'#14613e';x.fillText(l,W-P,y);y+=LH[k]}
+  const a=arrears(m),W=1080,cv=document.createElement('canvas');cv.width=W;cv.height=3000;
+  const h=drawNotice(cv.getContext('2d'),m,a);cv.height=h;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,h);drawNotice(x,m,a);
   const blob=await new Promise(r=>cv.toBlob(r,'image/png')),file=new File([blob],'تذكير-'+m.name+'.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')toast('تعذّرت المشاركة')}return}
   const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=file.name;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('تم حفظ الصورة');
