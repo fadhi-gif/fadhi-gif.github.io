@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.alsandok.app",
+        "sha256_cert_fingerprints": ["72:64:73:89:FE:E9:BF:83:20:16:2E:B2:01:3D:9C:53:D6:B7:BD:13:19:49:4A:A2:52:19:86:FC:4C:6F:5E:44"]
+      }
+    }]
