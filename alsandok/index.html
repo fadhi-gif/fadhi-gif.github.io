@@ -130,6 +130,11 @@ const dm=d=>d?d.split('-').reverse().join('/'):'—';
 const moName=mo=>{const[y,m]=mo.split('-');return m+'/'+y};
 const addMo=(mo,n)=>{let[y,m]=mo.split('-').map(Number);m+=n-1;y+=Math.floor(m/12);m=((m%12)+12)%12;return String(y).padStart(4,'0')+'-'+pad(m+1)};
 const latin=s=>String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
+/* رقم العضو بصيغة 07: يشيل المسافات والشرطات، +964/00964 تصير 0، والرقم الأطول من 11 بصيغة 07 ينأخذ آخر 10 أرقام منه */
+const fixPhone=p=>{let d=latin(p).replace(/\D/g,'');if(!d)return'';d=d.replace(/^(00)?964/,'');if(d[0]==='7')d='0'+d;if(d.startsWith('07')&&d.length>11)d='0'+d.slice(-10);return d};
+/* رقم الواتساب: رقم العضو بس، بصيغة 964 بدون صفر */
+const normalizeIraqPhone=p=>{const d=fixPhone(p);return d.startsWith('07')?'964'+d.slice(1):d};
+let phonesFixed=0;
 const validD=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(new Date(d+'T00:00'));
 const validMo=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 function parseNum(s){
@@ -146,7 +151,7 @@ const DEFMSG='السلام عليكم {الاسم}\nنذكّركم بالمبل�
 const blank=()=>({app:'hisab-alsandok',v:1,seq:0,set:{name:'حساب الصندوق',dueDay:5,cc:'964',msg:DEFMSG,rates:[{from:'2000-01',v:5000}]},members:[],tx:[],loans:[],projects:[],lastBackup:''});
 let st=load(), C=null;
 function load(){
-  const raw=localStorage.getItem(KEY);
+  phonesFixed=0;const raw=localStorage.getItem(KEY);
   if(!raw)return blank();
   try{return normalize(JSON.parse(raw))}
   catch(e){localStorage.setItem(KEY+'-damaged',raw);return blank()}
@@ -161,13 +166,14 @@ function normalize(j){
   const s=x=>String(x??''), arr=x=>Array.isArray(x)?x:[];
   const q=j.set||{};
   b.seq=n(j.seq||0);b.lastBackup=validD(j.lastBackup)?j.lastBackup:'';
-  b.set={name:s(q.name)||b.set.name,dueDay:Math.min(28,Math.max(1,R(n(q.dueDay||5)))),cc:s(q.cc).replace(/\D/g,'')||'964',msg:s(q.msg)||DEFMSG,
+  b.set={name:s(q.name)||b.set.name,dueDay:Math.min(28,Math.max(1,R(n(q.dueDay||5)))),cc:'964',msg:s(q.msg)||DEFMSG,
     rates:arr(q.rates).map(r=>({from:mo(r.from),v:n(r.v)})).sort((a,z)=>a.from<z.from?-1:1)};
   if(!b.set.rates.length)b.set.rates=blank().set.rates;
   b.members=j.members.map(m=>{
     const sh=arr(m.sh).map(x=>({d:d(x.d),n:n(x.n),due:n(x.due||0)}));
     if(!sh.length)throw Error('عضو بدون حصص داخل الملف');
-    const o={id:id(m.id),name:s(m.name),phone:s(m.phone),start:mo(m.start),sh};
+    const ph=fixPhone(m.phone);if(ph!==s(m.phone))phonesFixed++;
+    const o={id:id(m.id),name:s(m.name),phone:ph,start:mo(m.start),sh};
     if(m.wd){const w=m.wd;o.wd={d:d(w.d),c:n(w.c)};
       for(const k of['paid','profit','loss','don','exp','gross','loans','shares','value'])o.wd[k]=Number(w[k])||0;
       o.wd.net=o.wd.gross-o.wd.loans}
@@ -322,7 +328,7 @@ function wire(F,fields,submit,change){
     if(m)err.textContent=m;};
 }
 /* جهات الاتصال: ينظّف الرقم (بدون مسافات وشرطات، +964 و 00964 تصير 0) */
-const cleanTel=p=>{p=latin(p).replace(/[^\d+]/g,'');const c=p.match(/^(?:\+|00)964(\d+)$/);if(c)p=c[1][0]==='0'?c[1]:'0'+c[1];return p.replace(/\+/g,'')};
+const cleanTel=fixPhone;
 function choose(msg,opts){
   return new Promise(res=>{const d=$('#askdlg');
     d.innerHTML=`<p class="msg">${esc(msg)}</p><div class="list">${opts.map((o,i)=>`<button class="item" value="${i}" dir="ltr">${esc(o)}</button>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn s" value="">إلغاء</button></div>`;
@@ -414,10 +420,10 @@ function memberForm(id){
         if(v.ed<=m.sh[0].d)m.sh=[{d:m.sh[0].d,n:v.n,due:m.sh[0].due}];
         else{m.sh=m.sh.filter(s=>s.d<v.ed);m.sh.push({d:v.ed,n:v.n,due:v.n>cur.n?v.edue:0})}
       }
-      Object.assign(m,{name:v.name,phone:v.phone,start:v.start});
+      Object.assign(m,{name:v.name,phone:fixPhone(v.phone),start:v.start});
     }else{
       if(!await retro(v.d))return'لم يتم الحفظ';
-      st.members.push({id:newId(),name:v.name,phone:v.phone,start:v.start,sh:[{d:v.d,n:v.n,due:v.kind==='n'?v.due:0}]});
+      st.members.push({id:newId(),name:v.name,phone:fixPhone(v.phone),start:v.start,sh:[{d:v.d,n:v.n,due:v.kind==='n'?v.due:0}]});
     }
     save();toast('تم الحفظ');
   },{info:'<button type="button" class="btn s" id="pickc" style="width:100%;margin-bottom:10px">اختيار من جهات الاتصال</button>',change:(v,set,k)=>{
@@ -585,7 +591,7 @@ V.reports=()=>{
   <h2>سجل الصندوق وقيمة الحصة</h2>${c.ev.length?`<div class="tw"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>المبلغ</th><th>الرصيد</th><th>قيمة الحصة</th></tr></thead><tbody>${c.ev.slice(-200).reverse().map(e=>`<tr><td class="num">${dm(e.d)}</td><td>${esc(e.label)}${e.mid?'، '+esc(M(e.mid).name):''}</td><td class="num">${signed(e.a)}</td><td class="num">${money(e.bal)}</td><td class="num">${money(e.val)}</td></tr>`).join('')}</tbody></table></div>${c.ev.length>200?'<p class="mut">آخر 200 حركة.</p>':''}`:empty('لا توجد حركات')}`];
 };
 let remD='';
-const phone=p=>{p=latin(p).replace(/[^\d+]/g,'');if(p[0]==='+')return p.slice(1).replace(/\D/g,'');p=p.replace(/\D/g,'');if(p.startsWith('00'))return p.slice(2);if(p[0]==='0')return st.set.cc+p.slice(1);return p.startsWith(st.set.cc)||!p?p:st.set.cc+p};
+const phone=normalizeIraqPhone;
 function waLink(m,a){
   const det=[a.entry&&`مبلغ الدخول: ${fmt(a.entry)}`,a.months.length&&'الأشهر: '+a.months.map(x=>moName(x.mo)).join('، ')].filter(Boolean).join('\n');
   const r={'{الاسم}':m.name,'{المبلغ}':fmt(a.total),'{الموعد}':dm(remD),'{التفاصيل}':det,'{الصندوق}':st.set.name};
@@ -662,7 +668,7 @@ async function bulkSave(){
     if(!validD(v.join)||v.join>T)return bad(r,'اكتب تاريخ انضمام '+v.name);
     if(to&&to<v.join.slice(0,7))return bad(r,'آخر شهر دفع قبل انضمام '+v.name);
     names.add(v.name);
-    const m={id:newId(),name:v.name,phone:v.phone,start:v.join.slice(0,7),sh:[{d:v.join,n,due:0}]};
+    const m={id:newId(),name:v.name,phone:fixPhone(v.phone),start:v.join.slice(0,7),sh:[{d:v.join,n,due:0}]};
     add.push(m);if(to)pay.push({m,to});
   }
   const subs=[];
@@ -695,11 +701,11 @@ V.settings=()=>{
       if(v.scope==='all')s.rates=[{from:'2000-01',v:v.rate}];
       else{s.rates=s.rates.filter(r=>r.from<v.from);s.rates.push({from:s.rates.length?v.from:'2000-01',v:v.rate})}
     }
-    Object.assign(s,{name:v.name,dueDay:v.dueDay,cc:v.cc.replace(/\D/g,'')||'964',msg:v.msg||DEFMSG});save();toast('تم حفظ الإعدادات')})];
+    Object.assign(s,{name:v.name,dueDay:v.dueDay,cc:'964',msg:v.msg||DEFMSG});save();toast('تم حفظ الإعدادات')})];
 };
 const setFields=()=>{const s=st.set,T=today().slice(0,7),ch=v=>v.rate!==rateAt(T);return[{k:'name',l:'اسم الصندوق',v:s.name,req:1},{k:'rate',l:'قيمة الحصة الشهرية (دينار)',t:'num',v:rateAt(T),req:1},
   {k:'scope',l:'القيمة الجديدة تطبق على',t:'sel',o:[['from','من شهر معيّن وبعده'],['all','كل الأشهر (تصحيح)']],v:'from',show:ch},{k:'from',l:'ابتداءً من شهر',t:'month',v:T,show:v=>ch(v)&&v.scope==='from'},
-  {k:'dueDay',l:'آخر يوم للدفع من كل شهر',t:'num',v:s.dueDay,req:1},{k:'cc',l:'مفتاح الدولة لواتساب',t:'tel',v:s.cc},{k:'msg',l:'نص رسالة التذكير',t:'area',v:s.msg,h:'الكلمات بين الأقواس { } تتبدل تلقائياً.'}]};
+  {k:'dueDay',l:'آخر يوم للدفع من كل شهر',t:'num',v:s.dueDay,req:1},{k:'msg',l:'نص رسالة التذكير',t:'area',v:s.msg,h:'الكلمات بين الأقواس { } تتبدل تلقائياً.'}]};
 V.more=()=>['المزيد',`<div class="list">${[['donations','التبرعات والمصاريف','تبرع، مصروف، ربح أو خسارة مباشرة'],['loans','القروض','تسجيل وتسديد ومتبقي'],['withdraw','الانسحاب','تفصيل المستحق وكشف للطباعة'],['reports','التقارير','الرصيد وقيمة الحصة وسجل الصندوق'],['remind','التذكير','رسائل واتساب للمتأخرين'],['bulk','إدخال القديم دفعة واحدة','كل الأعضاء واشتراكاتهم السابقة مرة وحدة'],['history','إدخال تاريخي','حركة قديمة وحدة بتاريخها'],['settings','الإعدادات والنسخ الاحتياطي','قيمة الحصة، تصدير واستيراد']].map(([h,a,b])=>`<a class="item" href="#${h}"><div><strong>${a}</strong><small>${b}</small></div><div class="end mut">‹</div></a>`).join('')}</div>`];
 
 /* ================= الأوامر ================= */
@@ -771,6 +777,7 @@ addEventListener('hashchange',()=>{$('#dlg').open&&$('#dlg').close();render()});
 addEventListener('storage',e=>{if(e.key===KEY){st=load();C=null;render()}});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(location.hash==='#settings')render()});
 render();
+if(phonesFixed){save();toast('تم تصحيح '+phonesFixed+' رقم هاتف محفوظ');phonesFixed=0}
 if(localStorage.getItem(KEY+'-damaged')&&!st.members.length)toast('تعذّرت قراءة البيانات المحفوظة. استورد آخر نسخة احتياطية');
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('service-worker.js').catch(()=>{});
 navigator.storage?.persist?.();
