@@ -87,6 +87,14 @@ dialog p.msg{white-space:pre-line;margin-bottom:14px}
 #toast{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));inset-inline:16px;margin:auto;max-width:420px;background:var(--ink);color:#fff;border-radius:10px;padding:11px 16px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.on{opacity:1}
 #print{display:none}
+main,dialog,#toast,#print{overflow-wrap:anywhere}
+.kv>span:first-child:not(:only-child){flex:0 1 auto;min-width:72px}
+.kv b{white-space:normal;text-align:end}
+.kv .num,.kv .tag,.item .end{white-space:nowrap}
+.kv .tag,.item .end{flex:none}
+.kv .tag{align-self:center}
+td:not(.num){min-width:90px}
+.subs td{min-width:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
  body{background:#fff;padding:0}
@@ -601,12 +609,12 @@ function waLink(m,a){
 function drawNotice(x,m,a){
   const W=1080,G='#0f4d31',GD='#b8923a',INK='#1d2b22',MUT='#5b6b60',FF='Tahoma,Arial,sans-serif',f=(w,z)=>`${w} ${z}px ${FF}`;
   const T=(t,X,Y,font,col,al='right')=>{x.font=font;x.fillStyle=col;x.textAlign=al;x.fillText(t,X,Y)};
-  const wrap=(t,font,max)=>{x.font=font;const o=[];let c='';for(const w of String(t).split(' ')){const n=c?c+' '+w:w;if(x.measureText(n).width>max&&c){o.push(c);c=w}else c=n}o.push(c);return o};
+  const wrap=(t,font,max)=>{x.font=font;const o=[];let c='';for(let w of String(t).split(' ')){while(x.measureText(w).width>max){let i=w.length;while(i>1&&x.measureText(w.slice(0,i)).width>max)i--;if(c){o.push(c);c=''}o.push(w.slice(0,i));w=w.slice(i)}const n=c?c+' '+w:w;if(x.measureText(n).width>max&&c){o.push(c);c=w}else c=n}o.push(c);return o};
   x.direction='rtl';x.textBaseline='middle';
   const L=80,R=W-80,mid=W/2;let y=70;
   /* رأس */
   x.fillStyle=G;x.fillRect(L,y,R-L,170);
-  T(st.set.name,mid,y+62,f('bold',52),'#fff','center');
+  {let z=52;x.font=f('bold',z);while(z>24&&x.measureText(st.set.name).width>R-L-40)x.font=f('bold',--z);T(wrap(st.set.name,f('bold',z),R-L-40)[0],mid,y+62,f('bold',z),'#fff','center')}
   T('إشعار تذكير بسداد الاشتراك',mid,y+125,f('bold',34),'#e9d39a','center');
   y+=170;x.fillStyle=GD;x.fillRect(L,y,R-L,6);y+=50;
   /* تاريخ ورقم */
