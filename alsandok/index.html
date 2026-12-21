@@ -151,6 +151,9 @@ function parseNum(s){
   if(/^\d{1,3}([.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');
   return /^\d+$/.test(s)?Number(s):NaN;
 }
+/* صيغة العدد: 1، 2، 3-10، وأكثر */
+const cnt=(n,one,two,few,many)=>{const h=n%100;return n===1?one:n===2?two:fmt(n)+' '+(h>=3&&h<=10?few:many)};
+const shN=n=>cnt(n,'حصة واحدة','حصتين','حصص','حصة'),memN=n=>cnt(n,'عضو واحد','عضوين','أعضاء','عضو'),movN=n=>cnt(n,'حركة واحدة','حركتين','حركات','حركة');
 const KINDS={mob:'موبايلات بالتقسيط',live:'دواجن / غنم',veh:'سيارة أو تكتك',land:'أرض',other:'مشروع آخر'};
 const TT={sub:'اشتراك شهري',entry:'مبلغ دخول',don:'تبرع',exp:'مصروف',profit:'ربح مباشر',loss:'خسارة مباشرة'};
 const DEFMSG='السلام عليكم {الاسم}\nنذكّركم بالمبلغ المطلوب لـ{الصندوق}: {المبلغ} دينار\n{التفاصيل}\nيوم الدفع: {الموعد}. وشكراً لكم.';
@@ -258,7 +261,7 @@ function compute(asOf='9999'){
     if(e.mid){const b=by[e.mid];if(e.k!=='wd')b.paid+=e.a;b.rows.push({...e})}
     else if(tot>0){for(const m of st.members){const n=sharesOf(m,e.d,e.c);if(!n)continue;
       const x=e.a/tot*n;by[m.id][e.k]+=Math.abs(x);
-      by[m.id].rows.push({...e,a:x,label:e.label+` (${n} من ${tot} حصة)`})}}
+      by[m.id].rows.push({...e,a:x,label:e.label+` (${n} من ${shN(tot)})`})}}
     else o.undist+=e.a;
     o.ev.push({...e,bal:o.bal,sh:tot,val:tot?o.bal/tot:0});
   }
@@ -287,18 +290,20 @@ function dueFor(m,mo){
 const paidFor=(mid,mo)=>st.tx.reduce((a,t)=>a+(t.t==='sub'&&t.mid===mid&&t.mo===mo?t.a:0),0);
 const entryLeft=m=>Math.max(0,m.sh.reduce((a,s)=>a+s.due,0)-st.tx.reduce((a,t)=>a+(t.t==='entry'&&t.mid===m.id?t.a:0),0));
 const deadline=mo=>mo+'-'+pad(st.set.dueDay);
+/* المنضم بعد يوم الدفع: شهر انضمامه ما ينحسب متأخر إلا بعد يوم الدفع التالي */
+const dueEnd=(m,mo)=>{const d=deadline(mo),j=m.sh[0].d;return j.slice(0,7)===mo&&j>d?deadline(addMo(mo,1)):d};
 function arrears(m){
   if(m.wd)return{months:[],entry:0,total:0};
   const pd={};for(const t of st.tx)if(t.t==='sub'&&t.mid===m.id)pd[t.mo]=(pd[t.mo]||0)+t.a;
   const months=[],T=today();
-  for(let mo=m.start,i=0;deadline(mo)<T&&i<1200;mo=addMo(mo,1),i++){const x=dueFor(m,mo)-(pd[mo]||0);if(x>0)months.push({mo,x})}
+  for(let mo=m.start,i=0;dueEnd(m,mo)<T&&i<1200;mo=addMo(mo,1),i++){const x=dueFor(m,mo)-(pd[mo]||0);if(x>0)months.push({mo,x})}
   const entry=entryLeft(m);
   return{months,entry,total:entry+months.reduce((a,x)=>a+x.x,0)};
 }
 const memberMoves=m=>[...st.tx.filter(t=>t.mid===m.id).map(t=>t.d),...st.loans.filter(l=>l.mid===m.id).flatMap(l=>[l.d,...l.pays.map(p=>p.d)])].sort();
 
 /* ================= النوافذ والنماذج ================= */
-let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+let tt,tn=0;function toast(s){tn++;const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 function ask(msg,ok='تأكيد',danger){
   return new Promise(res=>{const d=$('#askdlg');
     d.innerHTML=`<p class="msg">${esc(msg)}</p><div class="row"><button class="btn ${danger?'r':''}" value="1">${esc(ok)}</button><button class="btn s" value="">إلغاء</button></div>`;
@@ -336,7 +341,7 @@ function wire(F,fields,submit,change){
     if(m)err.textContent=m;};
 }
 /* جهات الاتصال: ينظّف الرقم (بدون مسافات وشرطات، +964 و 00964 تصير 0) */
-const cleanTel=fixPhone;
+const cleanTel=fixPhone, badPhone=p=>!!p&&!/^(07\d{9}|[1-9]\d{10,14})$/.test(p), PHM='رقم الهاتف غير كامل، لازم 11 رقم ويبدأ بـ 07';
 function choose(msg,opts){
   return new Promise(res=>{const d=$('#askdlg');
     d.innerHTML=`<p class="msg">${esc(msg)}</p><div class="list">${opts.map((o,i)=>`<button class="item" value="${i}" dir="ltr">${esc(o)}</button>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn s" value="">إلغاء</button></div>`;
@@ -357,10 +362,10 @@ function openForm(title,fields,submit,o={}){
   const d=$('#dlg');
   d.innerHTML=`<form novalidate><h3>${esc(title)}</h3>${o.info||''}${fields.map(fieldHtml).join('')}<div class="err" role="alert"></div>
   <div class="row"><button class="btn">${esc(o.ok||'حفظ')}</button><button type="button" class="btn s" id="cx">إلغاء</button>${o.del?'<button type="button" class="btn r" id="dx">حذف</button>':''}</div></form>`;
-  wire(d.querySelector('form'),fields,async v=>{const m=await submit(v);if(!m)d.close();return m},o.change);
+  wire(d.querySelector('form'),fields,async v=>{const n=tn,m=await submit(v);if(!m){d.close();if(tn===n)toast('تم الحفظ')}return m},o.change);
   d.querySelector('#cx').onclick=()=>d.close();
   const pc=d.querySelector('#pickc');if(pc)pc.onclick=()=>pickContact(d.querySelector('form'));
-  if(o.del)d.querySelector('#dx').onclick=async()=>{const m=await o.del();if(m)d.querySelector('.err').textContent=m;else d.close()};
+  if(o.del)d.querySelector('#dx').onclick=async()=>{const n=tn,m=await o.del();if(m)d.querySelector('.err').textContent=m;else{d.close();if(tn===n)toast('تم الحذف')}};
   d.showModal();
 }
 /* تنبيه: حركة بتاريخ يسبق انسحاباً مؤكداً */
@@ -372,11 +377,14 @@ const memOpts=(all)=>[['','— اختر العضو —'],...st.members.filter(m=
 function chkMember(mid,d){const m=M(mid);if(!m)return'اختر العضو';if(m.wd)return'هذا العضو منسحب، حسابه مغلق';if(d<m.sh[0].d)return'التاريخ قبل انضمام العضو ('+dm(m.sh[0].d)+')';return''}
 
 /* ================= الحفظ ================= */
+const overEntry=(a,left)=>ask(`المبلغ ${fmt(a)} أكبر من مبلغ الدخول المتبقي على العضو (${fmt(left)}). تحفظه؟`,'احفظ');
 async function saveTx(t,v){ // t: النوع
   if(!(v.a>0))return'المبلغ لازم يكون أكبر من صفر';
   if(t==='sub'||t==='entry'){
     const e=chkMember(v.mid,v.d);if(e)return e;
     const m=M(v.mid);
+    if(t==='entry'&&v.a>entryLeft(m)&&!await overEntry(v.a,entryLeft(m)))return'لم يتم الحفظ';
+    if(t==='sub'&&!v.auto&&v.mo<m.start)return'أول شهر مطلوب من العضو هو '+moName(m.start);
     if(t==='sub'&&v.auto){
       let left=v.a,mo=m.start;
       for(let i=0;left>0&&i<1200;i++,mo=addMo(mo,1)){const x=Math.min(left,dueFor(m,mo)-paidFor(m.id,mo));if(x>0){st.tx.push({id:newId(),t,mid:m.id,mo,a:x,d:v.d,note:v.note||'',c:stamp()});left-=x}}
@@ -395,6 +403,8 @@ function editTx(id){
     {k:'a',l:'المبلغ (دينار)',t:'num',v:t.a,req:1},...(t.t==='sub'?[{k:'mo',l:'عن شهر',t:'month',v:t.mo}]:[]),
     {k:'d',l:'التاريخ',t:'date',v:t.d},{k:'note',l:t.t==='don'?'السبب':'ملاحظة',v:t.note}],async v=>{
       const e=locked()||(t.mid&&chkMember(t.mid,v.d));if(e)return e;
+      if(t.t==='sub'&&v.mo!==t.mo&&v.mo<M(t.mid).start)return'أول شهر مطلوب من العضو هو '+moName(M(t.mid).start);
+      if(t.t==='entry'&&v.a>t.a&&v.a-t.a>entryLeft(M(t.mid))&&!await overEntry(v.a,entryLeft(M(t.mid))+t.a))return'لم يتم الحفظ';
       if(!t.mid&&!await retro(v.d<t.d?v.d:t.d))return'لم يتم الحفظ';
       Object.assign(t,v);save()},
     {del:async()=>{const e=locked();if(e)return e;if(!t.mid&&!await retro(t.d))return'لم يتم الحذف';
@@ -419,6 +429,8 @@ function memberForm(id){
     {k:'edue',l:'مبلغ دخول الحصص الإضافية',t:'num',v:0,show:v=>v.n>cur.n&&v.ed>m.sh[0].d});
   openForm(m?'تعديل عضو':'إضافة عضو',F,async v=>{
     if(!(v.n>=1))return'عدد الحصص لازم يكون 1 أو أكثر';
+    const ph=fixPhone(v.phone);if(ph!==(m?m.phone:'')&&badPhone(ph))return PHM;
+    if(v.name!==m?.name&&st.members.some(x=>x!==m&&!x.wd&&x.name===v.name))return'يوجد عضو بنفس الاسم. أضف اسم الأب أو اللقب للتمييز';
     if(m){
       if(m.wd&&(v.n!==cur.n||v.start!==m.start||v.d&&v.d!==m.sh[0].d||v.due!==undefined&&v.due!==m.sh[0].due))return'العضو منسحب: يمكن تعديل الاسم والهاتف فقط';
       if(one){const a=memberMoves(m)[0];if(a&&v.d>a)return'توجد حركة للعضو قبل هذا التاريخ ('+dm(a)+')'}
@@ -433,7 +445,7 @@ function memberForm(id){
       if(!await retro(v.d))return'لم يتم الحفظ';
       st.members.push({id:newId(),name:v.name,phone:fixPhone(v.phone),start:v.start,sh:[{d:v.d,n:v.n,due:v.kind==='n'?v.due:0}]});
     }
-    save();toast('تم الحفظ');
+    save();
   },{info:'<button type="button" class="btn s" id="pickc" style="width:100%;margin-bottom:10px">اختيار من جهات الاتصال</button>',change:(v,set,k)=>{
       if(m){if((k==='n'||k==='ed')&&v.n>cur.n&&validD(v.ed))set('edue',compute(v.ed).val*(v.n-cur.n));return}
       if(!validD(v.d)||isNaN(v.n))return;
@@ -444,9 +456,12 @@ function memberForm(id){
 }
 const loanFields=(l={})=>[{k:'mid',l:'المقترض',t:'sel',o:[['','جهة من خارج الصندوق'],...memOpts().slice(1)],v:l.mid},{k:'party',l:'اسم الجهة',v:l.party,show:v=>!v.mid,req:1},
   {k:'a',l:'مبلغ القرض (دينار)',t:'num',v:l.a,req:1},{k:'d',l:'تاريخ القرض',t:'date',v:l.d||today()},{k:'note',l:'ملاحظة (اختياري)',v:l.note}];
-function saveLoan(v,l){
+async function saveLoan(v,l){
   if(v.mid){const e=chkMember(v.mid,v.d);if(e)return e}
   if(l){const paid=l.a-loanLeft(l);if(v.a<paid)return'المسدد من القرض أكثر من هذا المبلغ';if(l.pays.some(p=>p.d<v.d))return'يوجد قسط مسدد قبل هذا التاريخ'}
+  if(!(v.a>0))return'المبلغ لازم يكون أكبر من صفر';
+  const cash=calc().cash,more=v.a-(l?l.a:0);
+  if(more>0&&more>cash&&!await ask(`مبلغ القرض أكبر من النقد المتوفر بالصندوق (${fmt(cash)} دينار). تحفظه؟`,'احفظ'))return'لم يتم الحفظ';
   const o={mid:v.mid,party:v.mid?'':v.party,a:v.a,d:v.d,note:v.note};
   if(l)Object.assign(l,o);else st.loans.push({id:newId(),...o,c:stamp(),pays:[]});save();
 }
@@ -464,6 +479,7 @@ const projFields=(p={})=>[{k:'kind',l:'النوع',t:'sel',o:Object.entries(KIND
   {k:'d',l:'تاريخ البدء',t:'date',v:p.d||today()},{k:'note',l:'ملاحظة (اختياري)',v:p.note}];
 async function saveProj(v,p){
   if(v.mode==='open')v.price=v.n=0;
+  if(v.mode==='inst'&&v.price<v.cost&&!(p&&p.mode==='inst'&&p.price===v.price&&p.cost===v.cost)&&!await ask(`سعر البيع أقل من الكلفة، يعني خسارة ${fmt(v.cost-v.price)} دينار. تحفظه؟`,'احفظ'))return'لم يتم الحفظ';
   if(p){if(v.mode==='inst'&&proj(p).got>v.price)return'المستلم من الأقساط أكثر من هذا السعر';
     if(v.mode==='inst'&&p.mv.some(x=>x.t==='cost'))return'المشروع عليه مصاريف إضافية، ما يتحول لتقسيط';
     if(p.mv.some(x=>x.d<v.d))return'توجد حركة قبل هذا التاريخ';
@@ -517,14 +533,14 @@ const empty=s=>`<div class="list"><div class="empty">${s}</div></div>`;
 const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
 const btn=(act,t,c='',id='')=>`<button class="btn ${c}" data-act="${act}" data-id="${esc(id)}">${t}</button>`;
 const lateList=()=>st.members.filter(m=>!m.wd).map(m=>({m,a:arrears(m)})).filter(x=>x.a.total>0).sort((x,y)=>y.a.total-x.a.total);
-const lateTxt=a=>[a.entry&&`مبلغ دخول ${fmt(a.entry)}`,a.months.length&&`${a.months.length===1?'شهر '+moName(a.months[0].mo):a.months.length+' أشهر متأخرة'}`].filter(Boolean).join(' + ');
+const lateTxt=a=>[a.entry&&`مبلغ دخول ${fmt(a.entry)}`,a.months.length&&`${a.months.length===1?'شهر '+moName(a.months[0].mo):cnt(a.months.length,'','شهرين متأخرين','أشهر متأخرة','شهر متأخر')}`].filter(Boolean).join(' + ');
 
 V.home=()=>{
   const c=calc(),L=lateList();
   if(!st.members.length)return[st.set.name,`<div class="hero"><small>أهلاً بك في</small><b style="font-size:1.6rem">حساب الصندوق</b><small>ابدأ بإضافة الأعضاء وعدد حصصهم، وبعدها سجّل الاشتراكات.</small></div><div class="row">${btn('madd','إضافة أول عضو')}<a class="btn s" href="#bulk">إدخال بيانات قديمة دفعة واحدة</a><a class="btn s" href="#settings">استيراد نسخة احتياطية</a></div>`];
   const en=st.members.filter(m=>!m.wd).reduce((a,m)=>a+entryLeft(m),0);
-  return[st.set.name,`<div class="hero"><small>قيمة الحصة الحالية</small><b>${money(c.val)} <span style="font-size:1rem">دينار</span></b><small>${money(c.bal)} رصيد ÷ ${money(c.shares)} حصة فعّالة</small></div>
-  ${c.cash<0?'<div class="note">النقد المتوفر بالسالب: المصروف والمستثمر أكثر من المسجّل كاشتراكات. راجع الإدخالات.</div>':''}
+  return[st.set.name,`<div class="hero"><small>قيمة الحصة الحالية</small><b>${money(c.val)} <span style="font-size:1rem">دينار</span></b><small>${money(c.bal)} رصيد ÷ الحصص الفعّالة (${money(c.shares)})</small></div>
+  ${c.cash<0?'<div class="note">النقد المتوفر بالسالب: المصروف والقروض والمستثمر أكثر من المبالغ الداخلة للصندوق. راجع الإدخالات.</div>':''}
   ${en?`<div class="note">توجد مبالغ دخول غير مدفوعة (${money(en)})، لذلك قيمة الحصة تبيّن أقل لحد ما تندفع.</div>`:''}
   <div class="card">${kv('رصيد الصندوق',money(c.bal))}${kv('النقد المتوفر',money(c.cash))}${kv('مستثمر بالمشاريع',money(c.cap))}${kv('القروض المفتوحة',money(c.loans))}</div>
   <div class="row">${btn('pay','تسجيل دفعة')}<a class="btn s" href="#bulk">إدخال القديم دفعة واحدة</a></div>
@@ -532,8 +548,8 @@ V.home=()=>{
 };
 V.members=()=>{
   const c=calc(),ms=[...st.members].sort((a,b)=>!!a.wd-!!b.wd||byName(a,b));
-  return['الأعضاء والحصص',`<div class="row">${btn('madd','إضافة عضو')}<a class="btn s" href="#bulk">إضافة مجموعة</a></div><p class="mut" style="margin-bottom:8px">${st.members.filter(m=>!m.wd).length} عضو فعّال، ${fmt(c.shares)} حصة</p>
-  ${ms.length?`<div class="list">${ms.map(m=>{const a=arrears(m);return`<a class="item" href="#member/${esc(m.id)}"><div><strong>${esc(m.name)}</strong><small>${m.wd?m.wd.shares:sharesOf(m,today())} حصة، انضم ${dm(m.sh[0].d)}</small></div><div class="end">${m.wd?'<span class="tag r">منسحب</span>':`${money(c.by[m.id].net)}<br>${a.total?`<span class="tag a">متأخر ${fmt(a.total)}</span>`:'<span class="tag">فعّال</span>'}`}</div></a>`}).join('')}</div>`:empty('لا يوجد أعضاء بعد. أضف أول عضو.')}`];
+  return['الأعضاء والحصص',`<div class="row">${btn('madd','إضافة عضو')}<a class="btn s" href="#bulk">إضافة مجموعة</a></div><p class="mut" style="margin-bottom:8px">الأعضاء الفعّالون: ${st.members.filter(m=>!m.wd).length}، الحصص: ${fmt(c.shares)}</p>
+  ${ms.length?`<div class="list">${ms.map(m=>{const a=arrears(m);return`<a class="item" href="#member/${esc(m.id)}"><div><strong>${esc(m.name)}</strong><small>${shN(m.wd?m.wd.shares:sharesOf(m,today()))}، انضم ${dm(m.sh[0].d)}</small></div><div class="end">${m.wd?'<span class="tag r">منسحب</span>':`${money(c.by[m.id].net)}<br>${a.total?`<span class="tag a">متأخر ${fmt(a.total)}</span>`:'<span class="tag">فعّال</span>'}`}</div></a>`}).join('')}</div>`:empty('لا يوجد أعضاء بعد. أضف أول عضو.')}`];
 };
 V.member=id=>{
   const m=M(id);if(!m)return V.members();
@@ -547,9 +563,9 @@ let curMo=today().slice(0,7);
 V.subs=()=>{
   const T=today(),ms=st.members.filter(m=>dueFor(m,curMo)||paidFor(m.id,curMo)).sort(byName);let due=0,paid=0,late=0;
   const rows=ms.map(m=>{const x=dueFor(m,curMo),ts=st.tx.filter(t=>t.t==='sub'&&t.mid===m.id&&t.mo===curMo),p=ts.reduce((a,t)=>a+t.a,0),ok=p>=x,ar=arrears(m).total;
-    due+=x;paid+=p;const isLate=!ok&&!m.wd&&deadline(curMo)<T;if(isLate)late++;
+    due+=x;paid+=p;const isLate=!ok&&!m.wd&&dueEnd(m,curMo)<T;if(isLate)late++;
     const last=ts.map(t=>t.d).sort().pop();
-    return`<tr><td><a href="#member/${esc(m.id)}" style="color:inherit;font-weight:600">${esc(m.name)}</a><br><small class="mut">${fmt(x)}${p&&!ok?`، دفع ${fmt(p)}`:''}</small>${isLate?' <span class="tag r">متأخر</span>':''}${ar?`<br><small class="neg">مجموع متأخراته ${fmt(ar)}</small>`:''}</td><td><input type="checkbox" aria-label="دفع ${esc(m.name)}" data-ch="pay" data-id="${esc(m.id)}" ${ok?'checked':''} ${m.wd?'disabled':''}></td><td><input type="date" aria-label="تاريخ دفع ${esc(m.name)}" data-ch="pdate" data-id="${esc(m.id)}" max="${T}" value="${last||T}" ${m.wd||ts.length>1?'disabled':''}></td></tr>`}).join('');
+    return`<tr><td><a href="#member/${esc(m.id)}" style="color:inherit;font-weight:600;display:inline-block;min-width:44px;padding:9px 0">${esc(m.name)}</a><br><small class="mut">${fmt(x)}${p&&!ok?`، دفع ${fmt(p)}`:''}</small>${isLate?' <span class="tag r">متأخر</span>':''}${ar?`<br><small class="neg">مجموع متأخراته ${fmt(ar)}</small>`:''}</td><td><input type="checkbox" aria-label="دفع ${esc(m.name)}" data-ch="pay" data-id="${esc(m.id)}" ${ok?'checked':''} ${m.wd?'disabled':''}></td><td><input type="date" aria-label="تاريخ دفع ${esc(m.name)}" data-ch="pdate" data-id="${esc(m.id)}" max="${T}" value="${last||T}" ${m.wd||ts.length>1?'disabled':''}></td></tr>`}).join('');
   return['الاشتراكات الشهرية',`<div class="mon">${btn('mo-','‹ السابق','s')}<input type="month" data-ch="mo" aria-label="الشهر" value="${curMo}">${btn('mo+','التالي ›','s')}</div>
   ${ms.length?`<div class="card">${kv('المطلوب',money(due))}${kv('المدفوع',money(paid))}${kv('المتأخرون هذا الشهر',late)}</div><div class="tw"><table class="subs"><thead><tr><th>العضو والمطلوب</th><th>دفع</th><th>تاريخ الدفع</th></tr></thead><tbody>${rows}</tbody></table></div><p class="mut">اختر التاريخ أولاً ثم أشّر «دفع». يوم الدفع: يوم ${st.set.dueDay} من كل شهر.</p>`:empty('لا توجد اشتراكات مطلوبة بهذا الشهر')}
   <div class="row">${btn('pay','دفعة جزئية أو عن عدة أشهر','s')}</div>`];
@@ -558,9 +574,9 @@ V.donations=()=>{
   const ts=st.tx.filter(t=>['don','exp','profit','loss'].includes(t.t)).sort(ord).reverse(),c=calc(),pos=new Map(c.ev.filter(e=>e.tx).map(e=>[e.tx,e]));
   return['التبرعات والمصاريف',`<div class="row">${btn('tx','تسجيل تبرع','','don')}${btn('tx','مصروف آخر','s','exp')}</div><div class="row">${btn('tx','ربح مباشر','s','profit')}${btn('tx','خسارة مباشرة','s','loss')}</div>
   <div class="card">${kv('إجمالي التبرعات',money(c.don))}${kv('إجمالي المصاريف الأخرى',money(c.exp))}</div>
-  ${ts.length?`<div class="list">${ts.map(t=>{const e=pos.get(t.id),neg=t.t!=='profit';return`<button class="item" data-act="etx" data-id="${esc(t.id)}"><div><strong>${esc(t.note||TT[t.t])}</strong><small>${TT[t.t]}، ${dm(t.d)}${e.sh?`<br>${neg?'نقص':'زيادة'} ${money(t.a/e.sh)} لكل حصة (${e.sh} حصة)`:''}</small></div><div class="end">${signed(neg?-t.a:t.a)}</div></button>`}).join('')}</div>`:empty('لا توجد حركات بعد')}`];
+  ${ts.length?`<div class="list">${ts.map(t=>{const e=pos.get(t.id),neg=t.t!=='profit';return`<button class="item" data-act="etx" data-id="${esc(t.id)}"><div><strong>${esc(t.note||TT[t.t])}</strong><small>${TT[t.t]}، ${dm(t.d)}${e.sh?`<br>${neg?'نقص':'زيادة'} ${money(t.a/e.sh)} لكل حصة (${shN(e.sh)})`:''}</small></div><div class="end">${signed(neg?-t.a:t.a)}</div></button>`}).join('')}</div>`:empty('لا توجد حركات بعد')}`];
 };
-function txForm(t){openForm('تسجيل '+TT[t],txFields(t),v=>saveTx(t,v),{change:v=>{const e=$('#eff');if(e){const n=validD(v.d)?totalShares(v.d):0;e.textContent=n&&v.a>0?`التأثير: ${t==='profit'?'زيادة':'نقص'} ${fmt(v.a/n)} دينار على كل حصة (${n} حصة)`:''}},info:'<p id="eff" class="mut"></p>'})}
+function txForm(t){openForm('تسجيل '+TT[t],txFields(t),v=>saveTx(t,v),{change:v=>{const e=$('#eff');if(e){const n=validD(v.d)?totalShares(v.d):0;e.textContent=n&&v.a>0?`التأثير: ${t==='profit'?'زيادة':'نقص'} ${fmt(v.a/n)} دينار على كل حصة (${shN(n)})`:''}},info:'<p id="eff" class="mut"></p>'})}
 const txFields=t=>[{k:'a',l:'المبلغ (دينار)',t:'num',req:1},{k:'note',l:t==='don'?'السبب':'البيان',req:1},{k:'d',l:'التاريخ',t:'date',v:today()}];
 V.loans=()=>{
   const ls=[...st.loans].sort((a,b)=>(loanLeft(b)>0)-(loanLeft(a)>0)||ord(b,a));
@@ -569,23 +585,24 @@ V.loans=()=>{
    ${l.pays.length?`<details><summary>الأقساط المسددة (${l.pays.length})</summary>${[...l.pays].sort(ord).map(p=>`<div class="kv"><span>${dm(p.d)}${p.settle?' تسوية انسحاب':''}</span><b>${money(p.a)} ${p.settle?'':`<button class="btn r" style="min-height:36px;padding:2px 10px" data-act="lpdel" data-id="${esc(l.id)}" data-x="${esc(p.id)}">حذف</button>`}</b></div>`).join('')}</details>`:''}
    <div class="row">${x?btn('lpay','تسديد قسط','',l.id):''}${btn('ledit','تعديل','s',l.id)}</div></div>`}).join('')||empty('لا توجد قروض')}`];
 };
+const plW=n=>R(n)<0?'خسارة':'ربح', plA=n=>R(n)<0?`<span class="num neg" dir="ltr">${fmt(-n)}</span>`:signed(n);
 V.invest=()=>{
   const c=calc(),ps=[...st.projects].sort((a,b)=>c.P[b.id].open-c.P[a.id].open||ord(b,a));
   const pl=ps.reduce((a,p)=>a+c.P[p.id].profit,0);
-  return['الاستثمار',`<div class="row">${btn('padd','مشروع جديد')}</div><div class="card">${kv('رأس المال المستثمر حالياً',money(c.cap))}${kv('صافي أرباح المشاريع',signed(pl))}</div>
-  ${ps.length?`<div class="list">${ps.map(p=>{const s=c.P[p.id];return`<a class="item" href="#project/${esc(p.id)}"><div><strong>${esc(p.name)}</strong><small>${KINDS[p.kind]}، كلفة ${money(s.spent)}${s.left?`، متبقي ${money(s.left)}`:''}</small></div><div class="end"><span class="tag ${s.open?'a':''}">${s.status}</span><br><small>ربح ${signed(s.profit)}</small></div></a>`}).join('')}</div>`:empty('لا توجد مشاريع بعد')}
+  return['الاستثمار',`<div class="row">${btn('padd','مشروع جديد')}</div><div class="card">${kv('رأس المال المستثمر حالياً',money(c.cap))}${kv(R(pl)<0?'صافي خسارة المشاريع':'صافي أرباح المشاريع',plA(pl))}</div>
+  ${ps.length?`<div class="list">${ps.map(p=>{const s=c.P[p.id];return`<a class="item" href="#project/${esc(p.id)}"><div><strong>${esc(p.name)}</strong><small>${KINDS[p.kind]}، كلفة ${money(s.spent)}${s.left?`، متبقي ${money(s.left)}`:''}</small></div><div class="end"><span class="tag ${s.open?'a':''}">${s.status}</span><br><small>${plW(s.profit)} ${plA(s.profit)}</small></div></a>`}).join('')}</div>`:empty('لا توجد مشاريع بعد')}
   <p class="mut">بيع التقسيط: كل قسط مدفوع ينحسب منه استرداد كلفة وربح بنفس النسبة. باقي المشاريع: تُسترد الكلفة أولاً، والزائد ربح، والكلفة غير المستردة عند الإغلاق خسارة.</p>`];
 };
 V.project=id=>{
   const p=st.projects.find(x=>x.id===id);if(!p)return V.invest();
   const s=proj(p),I=p.mode==='inst';
-  return[p.name,`<div class="card">${kv('النوع',KINDS[p.kind])}${kv('الحالة',`<span class="tag ${s.open?'a':''}">${s.status}</span>`)}${kv('تاريخ البدء',dm(p.d))}${p.party?kv('المشتري / المسؤول',esc(p.party)):''}${kv('الكلفة',money(s.spent))}${I?kv('سعر البيع الثابت',money(p.price))+(p.n?kv(`القسط (${p.n} أقساط)`,money(p.price/p.n)):'')+kv('الأقساط المدفوعة',money(s.got))+kv('المتبقي على المشتري',money(s.left))+kv('الربح المتوقع كاملاً',money(p.price-p.cost)):kv('الإيرادات',money(s.got))+kv('كلفة لم تُسترد بعد',money(s.left))}<div class="kv sum"><span>الربح المحقق</span><b>${signed(s.profit)}</b></div>${p.note?`<p class="mut">${esc(p.note)}</p>`:''}</div>
+  return[p.name,`<div class="card">${kv('النوع',KINDS[p.kind])}${kv('الحالة',`<span class="tag ${s.open?'a':''}">${s.status}</span>`)}${kv('تاريخ البدء',dm(p.d))}${p.party?kv('المشتري / المسؤول',esc(p.party)):''}${kv('الكلفة',money(s.spent))}${I?kv('سعر البيع الثابت',money(p.price))+(p.n?kv(`القسط (${cnt(p.n,'قسط واحد','قسطين','أقساط','قسط')})`,money(p.price/p.n)):'')+kv('الأقساط المدفوعة',money(s.got))+kv('المتبقي على المشتري',money(s.left))+kv(p.price<p.cost?'الخسارة المتوقعة كاملة':'الربح المتوقع كاملاً',money(Math.abs(p.price-p.cost))):kv('الإيرادات',money(s.got))+kv('كلفة لم تُسترد بعد',money(s.left))}<div class="kv sum"><span>${R(s.profit)<0?'الخسارة المحققة':'الربح المحقق'}</span><b>${plA(s.profit)}</b></div>${p.note?`<p class="mut">${esc(p.note)}</p>`:''}</div>
   <div class="row">${s.open?btn('pin',I?'تسجيل قسط':'تسجيل إيراد','',id)+(I?'':btn('pcost','مصروف على المشروع','s',id))+btn('pclose',I?'إغلاق (تعذّر التحصيل)':'إنهاء المشروع','r',id):p.close?btn('popen','إعادة فتح','s',id):''}${btn('pedit','تعديل','s',id)}</div>
   <h2>الحركات</h2>${p.mv.length?`<div class="list">${[...p.mv].sort(ord).reverse().map(x=>`<button class="item" data-act="pmdel" data-id="${esc(id)}" data-x="${esc(x.id)}"><div><strong>${x.t==='cost'?'مصروف':I?'قسط':'إيراد'}</strong><small>${dm(x.d)}${x.note?'، '+esc(x.note):''}</small></div><div class="end">${signed(x.t==='cost'?-x.a:x.a)}</div></button>`).join('')}</div><p class="mut">اضغط على الحركة لحذفها.</p>`:empty('لا توجد حركات بعد')}`];
 };
 V.withdraw=()=>{
   const c=calc(),act=st.members.filter(m=>!m.wd).sort(byName),w=st.members.filter(m=>m.wd).sort((a,b)=>ord(b.wd,a.wd));
-  return['الانسحاب',`<p class="mut" style="margin-bottom:10px">اختر العضو ليظهر تفصيل حسابه قبل التأكيد.</p>${act.length?`<div class="list">${act.map(m=>`<button class="item" data-act="wd" data-id="${esc(m.id)}"><div><strong>${esc(m.name)}</strong><small>${sharesOf(m,today())} حصة</small></div><div class="end">${money(c.by[m.id].net)}<br><small>المستحق اليوم</small></div></button>`).join('')}</div>`:empty('لا يوجد أعضاء فعّالون')}
+  return['الانسحاب',`<p class="mut" style="margin-bottom:10px">اختر العضو ليظهر تفصيل حسابه قبل التأكيد.</p>${act.length?`<div class="list">${act.map(m=>`<button class="item" data-act="wd" data-id="${esc(m.id)}"><div><strong>${esc(m.name)}</strong><small>${shN(sharesOf(m,today()))}</small></div><div class="end">${money(c.by[m.id].net)}<br><small>المستحق اليوم</small></div></button>`).join('')}</div>`:empty('لا يوجد أعضاء فعّالون')}
   ${w.length?'<h2>انسحابات مؤكدة</h2>':''}${w.map(m=>`<div class="card"><strong>${esc(m.name)}</strong> <span class="mut">${dm(m.wd.d)}</span>${wdTable(m.wd)}<div class="row">${btn('wprint','طباعة / PDF','',m.id)}${btn('wtext','تصدير كنص','s',m.id)}${btn('wundo','إلغاء الانسحاب','r',m.id)}</div></div>`).join('')}`];
 };
 V.reports=()=>{
@@ -686,7 +703,7 @@ V.history=()=>['إدخال تاريخي',`<a class="btn s" style="width:100%;mar
     const t=hist.t,old={...hist},nm=v.mid?M(v.mid).name:v.party||v.name||v.note||'';
     hist.d=v.d;if(v.mid!==undefined)hist.mid=v.mid;
     recent.push({l:HT.find(x=>x[0]===t)[1]+(nm?': '+nm:''),d:v.d,a:v.a||v.cost});
-    const m=t==='loan'?saveLoan(v):t==='proj'?await saveProj(v):t==='lpay'?saveLoanPay(st.loans.find(l=>l.id===v.ref),v):t==='pin'||t==='pcost'?await saveMv(st.projects.find(p=>p.id===v.ref),t==='pin'?'in':'cost',v):await saveTx(t,v);
+    const m=t==='loan'?await saveLoan(v):t==='proj'?await saveProj(v):t==='lpay'?saveLoanPay(st.loans.find(l=>l.id===v.ref),v):t==='pin'||t==='pcost'?await saveMv(st.projects.find(p=>p.id===v.ref),t==='pin'?'in':'cost',v):await saveTx(t,v);
     if(m){recent.pop();hist=old;return m}
     toast('تم الحفظ');
   })];
@@ -695,14 +712,18 @@ let undo=null; // نسخة قبل آخر إدخال جماعي، صالحة ما
 const bIn=(k,l,v,t='text',x='')=>`<label class="f"><span>${l}</span><input data-b="${k}" type="${t}" autocomplete="off" aria-label="${l}" value="${esc(v)}" ${x}></label>`;
 const mCard=()=>`<div class="card brow" data-new="1"><div class="bg">${bIn('name','الاسم','')}${bIn('n','الحصص','1','text','inputmode="numeric"')}${bIn('phone','الهاتف (اختياري)','','tel')}${bIn('join','تاريخ الانضمام',$('#bj')?.value||'','date',`max="${today()}"`)}${bIn('to','دافع لغاية شهر',$('#bt')?.value||'','month',`max="${today().slice(0,7)}"`)}</div></div>`;
 const xCard=()=>`<div class="card brow" data-x="1"><div class="bg"><label class="f"><span>النوع</span><select data-b="t" aria-label="النوع">${['don','exp','profit','loss'].map(t=>`<option value="${t}">${TT[t]}</option>`).join('')}</select></label>${bIn('a','المبلغ','','text','inputmode="numeric"')}${bIn('d','التاريخ','','date',`max="${today()}"`)}${bIn('note','السبب أو البيان','')}</div></div>`;
-let bTab='m';
+let bTab='m',bDraft={}; // المكتوب بالتبويب الثاني حتى ما يضيع عند التبديل
+const bEls=()=>[...$('#view').querySelectorAll('input,select')];
+const bSnap=()=>({n:$('#brows').children.length,v:bEls().map(e=>[e.value,e.dataset.own||''])});
+function bRestore(q){if(!q)return;const x=q.n-$('#brows').children.length;if(x>0)$('#brows').insertAdjacentHTML('beforeend',(bTab==='m'?mCard:xCard)().repeat(x));
+  const es=bEls();if(es.length===q.v.length)es.forEach((e,i)=>{e.value=q.v[i][0];if(q.v[i][1])e.dataset.own=1})}
 V.bulk=()=>{
   const ex=st.members.filter(m=>!m.wd).sort(byName),cm=today().slice(0,7);
   return['إدخال القديم دفعة واحدة',`${undo&&undo.seq===st.seq?`<div class="note">تم الحفظ: ${esc(undo.txt)}<div class="row">${btn('bundo','تراجع عن هذا الإدخال','r')}</div></div>`:''}
   <div class="row">${btn('btab','الأعضاء واشتراكاتهم',bTab==='m'?'':'s','m')}${btn('btab','تبرعات ومصاريف',bTab==='x'?'':'s','x')}</div>
   ${bTab==='m'?`<p class="mut" style="margin-bottom:10px">اكتب كل عضو وآخر شهر دافعه، والتطبيق يسجّل اشتراكات كل الأشهر بالنيابة عنك.</p>
   <div class="card"><strong>قيم مشتركة للكل</strong><p class="mut" style="margin-bottom:8px">تنكتب تلقائياً بكل البطاقات، وتقدر تغيّرها لأي عضو.</p><div class="bg"><label class="f"><span>تاريخ الانضمام</span><input type="date" id="bj" data-ch="bcom" data-id="join" max="${today()}"></label><label class="f"><span>دافع لغاية شهر</span><input type="month" id="bt" data-ch="bcom" data-id="to" max="${cm}"></label></div></div>
-  ${ex.length?`<h2>الأعضاء المسجّلون</h2>${ex.map(m=>`<div class="card brow" data-m="${esc(m.id)}"><strong>${esc(m.name)}</strong> <span class="mut">${sharesOf(m,today())} حصة، أول اشتراك ${moName(m.start)}</span>${bIn('to','دافع لغاية شهر (اتركه فارغاً إذا ما تريد تضيف له)','','month',`max="${cm}"`)}</div>`).join('')}`:''}
+  ${ex.length?`<h2>الأعضاء المسجّلون</h2>${ex.map(m=>`<div class="card brow" data-m="${esc(m.id)}"><strong>${esc(m.name)}</strong> <span class="mut">${shN(sharesOf(m,today()))}، أول اشتراك ${moName(m.start)}</span>${bIn('to','دافع لغاية شهر (اتركه فارغاً إذا ما تريد تضيف له)','','month',`max="${cm}"`)}</div>`).join('')}`:''}
   <h2>أعضاء جدد على التطبيق</h2><div id="brows">${mCard()+mCard()+mCard()}</div><div class="row">${btn('badd','+ بطاقات أكثر','s')}</div>`
   :`<p class="mut" style="margin-bottom:10px">كل بطاقة حركة واحدة بتاريخها الأصلي. البطاقات الفارغة تُهمل.</p><div id="brows">${xCard()+xCard()+xCard()}</div><div class="row">${btn('badd','+ بطاقات أكثر','s')}</div>`}
   <div class="err" id="berr" role="alert"></div>${btn('bsave','مراجعة وحفظ الكل')}`];
@@ -728,6 +749,7 @@ async function bulkSave(){
     if(r.dataset.m){if(to)pay.push({m:M(r.dataset.m),to});continue}
     const n=parseNum(v.n);
     if(names.has(v.name))return bad(r,'الاسم «'+v.name+'» مكرر أو مسجّل من قبل');
+    if(badPhone(fixPhone(v.phone)))return bad(r,PHM);
     if(!(n>=1))return bad(r,'عدد حصص '+v.name+' غير صحيح');
     if(!validD(v.join)||v.join>T)return bad(r,'اكتب تاريخ انضمام '+v.name);
     if(to&&to<v.join.slice(0,7))return bad(r,'آخر شهر دفع قبل انضمام '+v.name);
@@ -744,7 +766,7 @@ async function bulkSave(){
   if(!add.length&&!subs.length&&!xs.length){const m='ما بيه شي جديد للحفظ. املأ بطاقة وحدة على الأقل.';$('#berr').textContent=m;return toast(m)}
   const first=[...add.map(m=>m.sh[0].d),...xs.map(x=>x.d)].sort()[0];
   if(first&&!await retro(first))return;
-  const txt=[add.length&&`${add.length} عضو جديد`,subs.length&&`${subs.length} اشتراك شهري بمجموع ${fmt(subs.reduce((a,x)=>a+x.a,0))} دينار`,...['don','exp','profit','loss'].map(t=>{const q=xs.filter(x=>x.t===t);return q.length&&`${TT[t]}: ${q.length} بمجموع ${fmt(q.reduce((a,x)=>a+x.a,0))} دينار`})].filter(Boolean).join('\n');
+  const txt=[add.length&&`أعضاء جدد: ${add.length}`,subs.length&&`اشتراكات شهرية: ${subs.length} بمجموع ${fmt(subs.reduce((a,x)=>a+x.a,0))} دينار`,...['don','exp','profit','loss'].map(t=>{const q=xs.filter(x=>x.t===t);return q.length&&`${TT[t]}: ${q.length} بمجموع ${fmt(q.reduce((a,x)=>a+x.a,0))} دينار`})].filter(Boolean).join('\n');
   if(!await ask('سيتم حفظ:\n\n'+txt,'حفظ الكل'))return;
   const before=JSON.stringify(st);
   st.members.push(...add);
@@ -760,11 +782,12 @@ V.settings=()=>{
   ${s.rates.length>1?`<div class="card"><strong>سجل قيمة الاشتراك للحصة</strong>${s.rates.map((r,i)=>kv(i?'من '+moName(r.from):'البداية',money(r.v))).join('')}</div>`:''}
   ${deferred?`<div class="row">${btn('inst','تثبيت التطبيق على الجهاز')}</div>`:''}
   <h2>مسح البيانات</h2><div class="row">${btn('wipe','مسح كل البيانات','r')}</div>`,()=>wire($('#sf'),setFields(),async v=>{
-    if(v.dueDay<1||v.dueDay>28)return'يوم الاستحقاق بين 1 و 28';
+    if(v.dueDay<1||v.dueDay>28)return'يوم الدفع بين 1 و 28';
     if(v.rate!==rateAt(T)){
       if(v.scope==='all')s.rates=[{from:'2000-01',v:v.rate}];
       else{s.rates=s.rates.filter(r=>r.from<v.from);s.rates.push({from:s.rates.length?v.from:'2000-01',v:v.rate})}
     }
+    if(v.dueDay!==s.dueDay)remD='';
     Object.assign(s,{name:v.name,dueDay:v.dueDay,cc:'964',msg:v.msg||DEFMSG});save();toast('تم حفظ الإعدادات')})];
 };
 const setFields=()=>{const s=st.set,T=today().slice(0,7),ch=v=>v.rate!==rateAt(T);return[{k:'name',l:'اسم الصندوق',v:s.name,req:1},{k:'rate',l:'قيمة الحصة الشهرية (دينار)',t:'num',v:rateAt(T),req:1},
@@ -774,7 +797,9 @@ V.more=()=>['المزيد',`<div class="list">${[['donations','التبرعات 
 
 /* ================= الأوامر ================= */
 const P=id=>st.projects.find(p=>p.id===id), Ln=id=>st.loans.find(l=>l.id===id);
-const mvForm=(p,t)=>openForm(t==='cost'?'مصروف على المشروع':p.mode==='inst'?'تسجيل قسط':'تسجيل إيراد',[{k:'a',l:'المبلغ (دينار)',t:'num',req:1,v:t==='in'&&p.n?Math.min(Math.round(p.price/p.n),proj(p).left):''},{k:'d',l:'التاريخ',t:'date',v:today()},{k:'note',l:'ملاحظة (اختياري)'}],v=>saveMv(p,t,v));
+/* آخر قسط ياخذ فرق التقريب حتى ما يطلع قسط زايد */
+const instAmt=p=>{const q=Math.round(p.price/p.n),x=proj(p).left;return Math.abs(x-q)<=p.n?x:Math.min(q,x)};
+const mvForm=(p,t)=>openForm(t==='cost'?'مصروف على المشروع':p.mode==='inst'?'تسجيل قسط':'تسجيل إيراد',[{k:'a',l:'المبلغ (دينار)',t:'num',req:1,v:t==='in'&&p.n?instAmt(p):''},{k:'d',l:'التاريخ',t:'date',v:today()},{k:'note',l:'ملاحظة (اختياري)'}],v=>saveMv(p,t,v));
 const A={
   madd:()=>memberForm(),medit:memberForm,pay:payForm,etx:editTx,tx:txForm,wd:wdForm,
   entry:id=>openForm('دفع مبلغ الدخول: '+M(id).name,[{k:'a',l:'المبلغ (دينار)',t:'num',v:entryLeft(M(id)),req:1},{k:'d',l:'التاريخ',t:'date',v:today()}],v=>saveTx('entry',{...v,mid:id})),
@@ -798,16 +823,17 @@ const A={
   prep:()=>doPrint('<h1>تقرير '+esc(st.set.name)+'</h1>'+$('#view').innerHTML),
   exp:()=>{st.lastBackup=today();download('hisab-alsandok-'+today()+'.json',JSON.stringify(st,null,1),'application/json');save();toast('تم تصدير النسخة')},
   imp:()=>$('#imf').click(),
-  wipe:async()=>{if(await ask('سيُحذف كل شيء: الأعضاء والحركات والمشاريع. لا يمكن التراجع.\nصدّر نسخة احتياطية قبل المسح.','مسح نهائي',1)){st=blank();recent=[];location.hash='#home';save()}},
-  btab:id=>{bTab=id;render()},badd:()=>$('#brows').insertAdjacentHTML('beforeend',(bTab==='m'?mCard:xCard)().repeat(3)),bsave:bulkSave,
-  bundo:async()=>{if(undo&&undo.seq===st.seq&&await ask('تراجع وحذف كل ما أُضيف بآخر إدخال جماعي؟','تراجع',1)){const q=st.seq;st=normalize(JSON.parse(undo.data));st.seq=q;undo=null;save();toast('تم التراجع')}},
+  wipe:async()=>{if(await ask('سيُحذف كل شيء: الأعضاء والحركات والمشاريع. لا يمكن التراجع.\nصدّر نسخة احتياطية قبل المسح.','مسح نهائي',1)){st=blank();recent=[];remD='';location.hash='#home';save()}},
+  btab:id=>{if(id===bTab)return;bDraft[bTab]=bSnap();bTab=id;render();bRestore(bDraft[id])},badd:()=>$('#brows').insertAdjacentHTML('beforeend',(bTab==='m'?mCard:xCard)().repeat(3)),bsave:bulkSave,
+  bundo:async()=>{if(undo&&undo.seq===st.seq&&await ask('تراجع وحذف كل ما أُضيف بآخر إدخال جماعي؟','تراجع',1)){const q=st.seq;bDraft={};st=normalize(JSON.parse(undo.data));st.seq=q;undo=null;save();toast('تم التراجع')}},
   inst:async()=>{deferred.prompt();await deferred.userChoice;deferred=null;render()}
 };
 const CH={
   bcom:(e,k)=>document.querySelectorAll(`.brow[data-new] [data-b=${k}]`).forEach(x=>{if(!x.dataset.own)x.value=e.value}),
   mo:e=>{if(validMo(e.value)){curMo=e.value;render()}},
   remd:e=>{if(validD(e.value)){remD=e.value;render()}},
-  ht:e=>{const F=$('#hf');if(F.elements.d)hist.d=F.elements.d.value;if(F.elements.mid)hist.mid=F.elements.mid.value;hist.t=e.value;render()},
+  ht:e=>{const F=$('#hf');if(F.elements.d)hist.d=F.elements.d.value;if(F.elements.mid)hist.mid=F.elements.mid.value;const g=k=>F.elements[k]?.value||'',a=g('a')||g('cost'),nt=g('note');hist.t=e.value;render();
+    const E=$('#hf').elements,ea=E.a||E.cost;if(a&&ea)ea.value=a;if(nt&&E.note)E.note.value=nt},
   pay:async(e,id)=>{
     const m=M(id),ts=st.tx.filter(t=>t.t==='sub'&&t.mid===id&&t.mo===curMo);
     if(e.checked){const d=e.closest('tr').querySelector('[type=date]').value,er=!validD(d)||d>today()?'التاريخ غير صحيح':await saveTx('sub',{mid:id,mo:curMo,a:dueFor(m,curMo)-paidFor(id,curMo),d});if(er){toast(er);render()}}
@@ -821,7 +847,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;if(t.dataset.b)t.dataset.own=1;if(t.dataset.ch)return CH[t.dataset.ch](t,t.dataset.id);
   if(t.id==='imf'&&t.files[0]){const f=t.files[0];
     try{const n=normalize(JSON.parse(await f.text()));
-      if(await ask(`النسخة تحتوي ${n.members.length} عضو و ${n.tx.length} حركة.\nستحل محل كل البيانات الحالية. تكمل؟`,'استيراد',1)){st=n;recent=[];save();toast('تم الاستيراد')}
+      if(await ask(`النسخة تحتوي ${memN(n.members.length)} و ${movN(n.tx.length)}.\nستحل محل كل البيانات الحالية. تكمل؟`,'استيراد',1)){st=n;recent=[];remD='';save();toast('تم الاستيراد')}
     }catch(x){toast(x instanceof SyntaxError?'الملف ليس JSON صالحاً':x.message)}
     t.value=''}
 });
@@ -837,7 +863,7 @@ function render(){
   $('#nav').innerHTML=NAV.map(([k,l,p])=>`<a href="#${k}" class="${k===tab?'on':''}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('');
   const key=r+'/'+(id||'');if(key!==lastR){scrollTo(0,0);lastR=key}
 }
-addEventListener('hashchange',()=>{$('#dlg').open&&$('#dlg').close();render()});
+addEventListener('hashchange',()=>{bDraft={};if($('#askdlg').open)$('#askdlg').close('');$('#dlg').open&&$('#dlg').close();render()});
 addEventListener('storage',e=>{if(e.key===KEY){st=load();C=null;render()}});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(location.hash==='#settings')render()});
 render();
