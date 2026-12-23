@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "kfrat-alghadeer-v4";
+const CACHE_NAME = "kfrat-alghadeer-v5";
 const APP_FILES = [
   "./",
   "./index.html",

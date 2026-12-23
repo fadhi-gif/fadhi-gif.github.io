@@ -1047,21 +1047,27 @@
             throw new Error("توجد بيانات غير صالحة");
           }
 
+          // Merge: add only what is not already here; existing items stay as they are
+          const existing = new Set(state.items.map((item) => item.id));
+          const seenInFile = new Set();
+          const toAdd = importedItems.filter((item) => {
+            if (existing.has(item.id) || seenInFile.has(item.id)) return false;
+            seenInFile.add(item.id);
+            return true;
+          });
+          if (!toAdd.length) {
+            showToast("كل الكفرات اللي بالملف موجودة أصلاً، ما انضاف شي.", "info");
+            return;
+          }
           const confirmed = window.confirm(
-            `سيتم استبدال بيانات المخزون الحالية بـ ${importedItems.length} سجل من النسخة الاحتياطية. هل تريد المتابعة؟`
+            `راح ينضاف ${toAdd.length} كفر جديد من الملف. الكفرات الموجودة حالياً (${importedItems.length - toAdd.length} منها بالملف) تبقى مثل ما هي بدون تغيير. تريد تكمل؟`
           );
           if (!confirmed) return;
 
-          const usedIds = new Set();
-          importedItems.forEach((item) => {
-            if (usedIds.has(item.id)) item.id = createId();
-            usedIds.add(item.id);
-          });
-
-          state.items = importedItems;
+          state.items = [...toAdd, ...state.items];
           if (saveInventory()) {
             render();
-            showToast("تم استيراد النسخة الاحتياطية واستعادة البيانات بنجاح.", "success");
+            showToast(`تمت إضافة ${toAdd.length} كفر من النسخة الاحتياطية.`, "success");
           }
         } catch (error) {
           console.error("تعذر استيراد النسخة الاحتياطية:", error);
